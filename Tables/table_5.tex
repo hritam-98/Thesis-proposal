@@ -1,0 +1,94 @@
+\begin{table*}[t]
+  \caption{Assessment of controllability using SSIM($\uparrow$), mIoU($\uparrow$), and CLIP-score ($\uparrow$) for different controls. The best results are shown in \textbf{bold}.}
+  \label{tab:quantitative2}
+  \centering
+  \begin{tabular}{@{}cccccc@{}}
+    % \toprule
+    \hline
+    - & \makecell{Canny\\(SSIM)} & \makecell{Sobel\\(SSIM)} & \makecell{GL\\(SSIM)} & \makecell{Segment.\\(mIoU)} & \makecell{Style/Content\\(CLIP Score)}\\
+    % \midrule
+    \hline
+    \hline
+    SD & 0.3091 & \textbf{0.0080} & 0.0090 & 0.3111 & 27.6936\\
+    RoentGen & 0.1942 & 0.0079 & 0.0087 & \textbf{0.3689} & 27.4786\\
+    % T2I-Adapter & 0.5041 & 0.0074 & 0.0095 & \textbf{0.4715} & 27.9619\\
+    T2I-Adapter & 0.53 & 0.0079 & 0.0087 & 0.06 & 27.62\\
+    ControlNet & 0.4526 & 0.0078 & 0.0095 & 0.3599 & 27.7032\\
+    MultiControl & 0.5816 & 0.0077 & 0.0090 & 0.1056 & 22.2958\\
+    % Uni-ControlNet & 0.0 & 0.0 & 0.0 & 0.0 & 0.0\\
+    \hline
+    RadGazeGen & \textbf{0.7045} & 0.0076 & \textbf{0.0101} & 0.3555 & \textbf{27.7757}\\
+  % \bottomrule
+  \hline
+  \end{tabular}
+\end{table*}
+
+% \begin{table}[tb]
+%   \caption{Quantitative Results
+%   }
+%   \label{tab:headings}
+%   \centering
+%   \begin{tabular}{@{}llllll@{}}
+%     \toprule
+%     - & Canny & Sobel & GL & Segmentation & Style/Content\\
+%     \midrule
+%     T2I-Adapter & 0.0 & 0.0 & 0.0 & 0.0 & 0.0\\
+%     ControlNet & 0.0 & 0.0 & 0.0 & 0.0 & 0.0\\
+%     MultiControl & 0.0 & 0.0 & 0.0 & 0.0 & 0.0\\
+%     % Uni-ControlNet & 0.0 & 0.0 & 0.0 & 0.0 & 0.0\\
+%     \hline
+%     Gaze-ControlNet & 0.0 & 0.0 & 0.0 & 0.0 & 0.0\\
+%   \bottomrule
+%   \end{tabular}
+% \end{table}
+
+%\begin{table}[tb]
+%  \caption{Classification - NIH
+%  }
+%  \label{tab:headings}
+%  \centering
+%  \begin{tabular}{@{}llllllllllllll@{}}
+%    \toprule
+%    - & Ate. & Cmg. & Cns. & Edm. & Les. & Opa. & Eff. & PTh & Pne. & PTX & Fra. & Enl.\\
+%    \midrule
+%    % Original & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0\\
+%    SD & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0\\
+%    RoentGen & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0\\
+%    % T2I-Adapter & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0\\
+%    ControlNet & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0\\
+%    MultiControl & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0\\
+%    % Uni-ControlNet & 0.0 & 0.0 & 0.0 & 0.0 & 0.0\\
+%    \hline
+%    GazeControlNet & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0\\
+%  \bottomrule
+%  \end{tabular}
+%\end{table}
+
+
+% \footnotesize{aaa}
+
+% \begin{table}[tb]
+%   \caption{Long-Tailed Classification - NIH-CXR-LT
+%   }
+%   \label{tab:headings}
+%   \centering
+%   \begin{tabular}{@{}lllllll@{}}
+%     \toprule
+%     - & Head & Medium & Tail & Avg & F1 & bAcc\\
+%     \midrule
+%     Softmax & 0.419 & 0.056 & 0.017 & 0.164 & 0.131 & 0.115\\
+%     Focal & 0.362 & 0.056 & 0.042 & 0.153 & 0.142 & 0.122\\
+%     LDAM & 0.410 & 0.133 & 0.142 & 0.228 & 0.173 & 0.178\\
+%     RW LDAM-DRW & 0.410 & 0.367 & 0.308 & 0.362 & 0.127 & 0.289\\
+%     Decoupling-cRT & 0.433 & 0.374 & 0.300 & 0.369 & 0.138 & 0.294\\
+%     % SD & 0.0 & 0.0 & 0.0 & 0.0 & 0.0\\
+%     % T2I-Adapter & 0.0 & 0.0 & 0.0 & 0.0 & 0.0\\
+%     ControlNet & 0.0 & 0.0 & 0.0 & 0.0 & 0.0\\
+%     MultiControl & 0.0 & 0.0 & 0.0 & 0.0 & 0.0\\
+%     % Uni-ControlNet & 0.0 & 0.0 & 0.0 & 0.0 & 0.0\\
+%     \hline
+%     GazeControlNet & 0.0 & 0.0 & 0.0 & 0.0 & 0.0\\
+%   \bottomrule
+%   \end{tabular}
+% \end{table}
+

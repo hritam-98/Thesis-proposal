@@ -1,0 +1,153 @@
+% \begin{table}
+% \centering
+% \caption{Immunotherapy Response Prediction.}\label{tab1}
+% \begin{tabular}{|c|c|c|c|c|}
+% \hline
+% - &  Accuracy & AUC & Precision & Recall\\
+% \hline
+% \hline
+% ResNet-50\cite{he2016deep} & 47.14±7.28 & 46.19±4.17 & 16.37±2.00 & 30.55±3.51\\
+% % ResNet-101\cite{he2016deep} & 38.57±15.39 & 48.01±14.96 & 15.37±3.30 & 25.48±06.97\\
+% % ResNet-152\cite{he2016deep} & 48.57±5.34 & 51.12±12.92 & 19.15±4.60 & 34.09±3.94\\
+% DenseNet-121\cite{huang2017densely} & 45.71±15.37 & 50.09±12.32 & 50.63±14.89 & 41.64±17.78\\
+% % DenseNet-169\cite{huang2017densely} & 28.57±12.78 & 42.89±7.12 & 28.03±14.66 & 25.30±14.96\\
+% % DenseNet-201\cite{huang2017densely} & 42.86±11.95 & 44.49±7.94 & 25.87±8.54 & 30.55±3.46\\
+% ViT-B/16\cite{dosovitskiy2020image} & 24.29±8.57 & 49.44±1.11 & 8.09±2.86 & 33.33±0.0\\
+% % ViT-L/16\cite{dosovitskiy2020image} & 28.57±13.55 & 50.28±0.55 & 0.95±4.51 & 33.33±0.0\\
+% % Swin-Tiny\cite{liu2021swin} & 51.43±5.34 & 57.75±7.81 & 17.14±1.78 & 33.33±0.0\\
+% Swin-Base\cite{liu2021swin} & 51.43±5.34 & 49.17±16.15 & 17.14±1.78 & 33.33±0.0\\
+% % Swin-Large\cite{liu2021swin} & 51.43±5.34 & 54.99±9.47 & 17.14±1.78 & 33.33±0.0\\
+% \hline
+% ResNet-50+$\mathcal{C}_X$ & 29.99±05.34 & 37.98±6.01 & 14.32±2.34 & 19.68±3.92 \\
+% DenseNet-121+$\mathcal{C}_X$ & 30.00±8.33 & 41.99±14.73 & 30.72±12.72 & 25.30±9.14 \\
+% ViT-B/16+$\mathcal{C}_X$ & 41.43±8.33 & 40.57±12.53 & 27.25±14.09 & 30.48±9.89  \\
+% % 0.4 0.10690449676496976
+% % 0.35695306016734585 0.06522551881130835
+% % 0.25 0.14128440388732086
+% % 0.28928571428571426 0.0997161504351044
+% Swin-Base+$\mathcal{C}_X$ & 40.00±10.69 & 35.69±6.52 & 25.00±14.13 & 28.93±9.97  \\
+% \hline
+% 0-shot DC\cite{li2023your}\\
+% DDPM-AD\cite{wolleb2022diffusion}\\
+% ControlNet\cite{zhang2023adding} & 52.86±15.39 & 54.08±16.60 & 50.83±11.94 & 48.42±14.95\\
+% % GAN & 0 & 0 & 0 & 0\\
+% % VQ-VAE & 0 & 0 & 0 & 0\\
+% % 0-shot DC\cite{li2023your} & 29.62±12.87 & - & 26.38±14.62 & 29.62±12.87\\
+% % DDPM-AD\cite{wolleb2022diffusion} & 37.14±13.85 & 50.34±15.37 & 31.54±14.82 & 32.09±14.00\\
+% % % DiT\cite{peebles2023scalable} & 0 & 0 & 0 & 0\\
+% % ControlNet\cite{zhang2023adding} & 27.14±13.85 & 44.47±11.74 & 26.50±17.14 & 27.36±13.94\\
+% % % CARD  & 0 & 0 & 0 & 0\\
+% \hline
+% Ours  & 0 & 0 & 0 & 0\\
+% \hline
+% \end{tabular}
+% \end{table}
+
+% \begin{table}
+% \centering
+% \caption{Immunotherapy Response Prediction.}\label{tab1}
+% \begin{tabular}{|c|c|c|c|c|}
+% \hline
+% - &  Bal. Acc. & F1 & Precision & Recall\\
+% \hline
+% \hline
+% % 75.71±8.57 & 65.50±11.96 & 58.06±14.08 & 75.71±8.57
+% ResNet-50\cite{he2016deep} & \textit{75.71±8.57} & 65.50±11.96 & 58.06±14.08 & \textit{75.71±8.57}\\
+% % 70.00±7.00 & 67.27±9.18 & 68.21±13.88 & 70.00±7.00
+% DenseNet-121\cite{huang2017densely} & 70.00±7.00 & \textit{67.27±9.18} & 68.21±13.88 & 70.00±7.00\\
+% % 58.57±25.71 & 46.77±29.89 & 40.92±29.67 & 58.57±25.71
+% ViT-B/16\cite{dosovitskiy2020image} & 58.57±25.71 & 46.77±29.89 & 40.92±29.67 & 58.57±25.71\\
+% % 75.71±8.57 & 65.50±11.96 & 58.06±14.08 & 75.71±8.57
+% Swin-Base\cite{liu2021swin} & \textit{75.71±8.57} & 65.50±11.96 & 58.06±14.08 & \textit{75.71±8.57}\\
+% \hline
+% % 54.29±24.16 & 46.61±22.87 & 41.83±20.83 & 54.29±24.16
+% ResNet-50+$\mathcal{C}_X$ & 54.29±24.16 & 46.61±22.87 & 41.83±20.83 & 54.29±24.16\\
+% % 67.14±16.04 & 63.00±9.44 & 69.29±15.09 & 67.14±16.04
+% DenseNet-121+$\mathcal{C}_X$ & 67.14±16.04 & 63.00±9.44 & 69.29±15.09 & 67.14±16.04\\
+% % 32.86±21.00 & 19.71±20.42 & 15.20±18.15 & 32.86±21.00
+% ViT-B/16+$\mathcal{C}_X$ & 32.86±21.00 & 19.71±20.42 & 15.20±18.15 & 32.86±21.00\\
+% % 50.00±27.11 & 38.44±26.08 & 32.35±23.00 & 50.00±27.11
+% Swin-Base+$\mathcal{C}_X$ & 50.00±27.11 & 38.44±26.08 & 32.35±23.00 & 50.00±27.11\\
+% \hline
+% 0-shot DC\cite{li2023your} & 57.90±11.59 & 61.74±8.77 & \textit{71.05±8.08} & 57.90±11.59\\
+% % 62.86±10.50 & 63.30±8.87 & 66.27±12.52 & 62.86±10.50
+% DDPM-AD\cite{wolleb2022diffusion} & 62.86±10.50 & 63.30±8.87 & 66.27±12.52 & 62.86±10.50\\
+% % 52.86±15.39 & 55.49±16.09 & 65.33±14.71 & 52.86±15.39
+% ControlNet\cite{zhang2023adding} & 52.86±15.39 & 55.49±16.09 & 65.33±14.71 & 52.86±15.39\\
+% \hline
+% % 77.33±3.27 & 75.54±2.68 & 79.45±5.06 & 77.33±3.27
+% % Ours & \textbf{77.33±3.27} & \textbf{75.54±2.68} & \textbf{79.45±5.06} & \textbf{77.33±3.27}\\
+% % 83.91±9.89 & 80.31±14.26 & 78.03±17.46 & 83.91±9.89
+% Ours & \textbf{83.91±9.89} & \textbf{80.31±14.26} & \textbf{78.03±17.46} & \textbf{83.91±9.89}\\
+% \hline
+% \end{tabular}
+% \end{table}
+
+% #### FINAL ####
+% \begin{table}
+% \centering
+% \caption{Immunotherapy Response Prediction. Best results in \textbf{bold} and second best baseline in \underline{underline}.}
+% % \pp{bold and ul - need to let teh readers knwo what these are}} 
+% % \pp{The next two tables are not aligned. Make sure teh captions are either at top or at bottom - based on MICCAI guidelines and consistent for all the tables}}
+% \label{tab1}
+% \small
+% % \label{tab:table1}
+% \scalebox{0.8}{
+% \begin{tabular}{|c|c|c|c|c|}
+% \hline
+% - &  Bal. Acc. ($\uparrow$) & F1 ($\uparrow$) & Precision ($\uparrow$) & Recall ($\uparrow$)\\
+% \hline
+% % \hline
+% ResNet-50\cite{he2016deep} & \underline{53.50±9.95} & \underline{69.28±13.20} & \underline{66.04±14.88} & 74.29±11.61\\
+% DenseNet-121\cite{huang2017densely} & 47.69±7.33 & 56.20±13.29 & 64.19±11.59 & 54.29±12.45\\
+% ViT-B/16\cite{dosovitskiy2020image} & 50.00±0.00 & 65.50±11.96 & 58.06±14.08 & \underline{75.71±8.57}\\
+% Swin-Base\cite{liu2021swin} & 50.00±0.00 & 65.50±11.96 & 58.06±14.08 & \underline{75.71±8.57}\\
+% \hline
+% ResNet-50+$\mathcal{C}_X$ & 49.50±10.17 & 22.47±22.84 & 26.32±27.86 & 30.00±18.84\\
+% DenseNet-121+$\mathcal{C}_X$ & 50.00±0.00 & 65.50±11.96 & 58.06±14.08 & \underline{75.71±8.57}\\
+% ViT-B/16+$\mathcal{C}_X$ & 50.00±0.00 & 29.08±25.23 & 23.78±22.42 & 41.43±25.71\\
+% Swin-Base+$\mathcal{C}_X$ & 50.00±0.00 & 10.35±4.70 & 6.63±3.06 & 24.29±8.57\\
+% \hline
+% 0-shot DC\cite{li2023your} & 0.42±0.13 & 0.23±0.10 & 0.26±0.15 & 0.30±0.13\\
+% DDPM-AD\cite{wolleb2022diffusion} & 44.96±5.02 & 48.74±24.74 & 51.61±25.56 & 52.86±21.00\\
+% ControlNet\cite{zhang2023adding} & 43.85±12.90 & 40.01±9.00 & 61.33±10.96 & 38.57±5.71\\
+% \hline
+% Ours & \textbf{74.74±20.00} & \textbf{76.60±13.55} & \textbf{79.84±16.36} & \textbf{75.71±12.29}\\
+% \hline
+% \end{tabular}
+% }
+% \end{table}
+
+\begin{table}[t]
+\centering
+\caption{Immunotherapy Response Prediction. Best results in \textbf{bold} and second best in \underline{underline}.}
+% \pp{bold and ul - need to let teh readers knwo what these are}} 
+% \pp{The next two tables are not aligned. Make sure teh captions are either at top or at bottom - based on MICCAI guidelines and consistent for all the tables}}
+\label{tab1}
+% \small
+% \label{tab:table1}
+\scalebox{0.8}{
+\begin{tabular}{ccccc}
+\hline
+- &  Bal. Acc. ($\uparrow$) & F1 ($\uparrow$) & Precision ($\uparrow$) & Recall ($\uparrow$)\\
+\hline
+% \hline
+ResNet-50\cite{he2016deep} & \underline{0.53±0.09} & \underline{0.69±0.13} & \underline{0.66±0.14} & 0.74±0.11\\
+DenseNet-121\cite{huang2017densely} & 0.47±0.07 & 0.56±0.13 & 0.64±0.11 & 0.54±0.12\\
+ViT-B/16\cite{dosovitskiy2020image} & 0.50±0.00 & 0.65±0.11 & 0.58±0.14 & \underline{0.75±0.08}\\
+Swin-Base\cite{liu2021swin} & 0.50±0.00 & 0.65±0.11 & 0.58±0.14 & \underline{0.75±0.08}\\
+\hline
+ResNet-50+$\mathcal{C}_X$ & 0.49±0.10 & 0.22±0.22 & 0.26±0.27 & 0.30±0.18\\
+DenseNet-121+$\mathcal{C}_X$ & 0.50±0.00 & 0.65±0.11 & 0.58±0.14 & \underline{0.75±0.08}\\
+ViT-B/16+$\mathcal{C}_X$ & 0.50±0.00 & 0.29±0.25 & 0.23±0.22 & 0.41±0.25\\
+Swin-Base+$\mathcal{C}_X$ & 0.50±0.00 & 0.10±0.04 & 0.06±0.03 & 0.24±0.08\\
+\hline
+0-shot DC\cite{li2023your} & 0.42±0.13 & 0.23±0.10 & 0.26±0.15 & 0.30±0.13\\
+DDPM-AD\cite{wolleb2022diffusion} & 0.44±0.05 & 0.48±0.24 & 0.51±0.25 & 0.52±0.21\\
+ControlNet\cite{zhang2023adding} & 0.43±0.12 & 0.40±0.09 & 0.61±0.10 & 0.38±0.05\\
+\hline
+Ours & \textbf{0.74±0.20} & \textbf{0.76±0.13} & \textbf{0.79±0.16} & \textbf{0.75±0.12}\\
+\hline
+\end{tabular}
+}
+\end{table}

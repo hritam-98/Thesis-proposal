@@ -1,0 +1,172 @@
+\chapter{Digital twins: Proposed work}
+% \section*{BrainMRDiff: A Diffusion Model for Anatomically Consistent Brain MR Synthesis}
+
+\section{Introduction}
+
+Gliomas and breast cancers represent two of the most challenging malignancies to treat, owing to their heterogeneous biology and variable clinical responses to standard therapies. The current standard-of-care (SoC) typically involves surgical resection, followed by a combination of chemotherapy and fractionated radiotherapy. While these therapies are well established, patient outcomes remain highly variable: some tumors recur rapidly despite aggressive treatment, whereas others remain indolent for years. This variability underscores the critical need for models that can capture the spatiotemporal dynamics of tumor growth under SoC, adapt predictions to individual patients, and ultimately guide more personalized treatment planning.
+
+The concept of a \textit{digital twin}---a computational model that evolves in parallel with an individual patient---has emerged as a promising paradigm to address this challenge. In oncology, digital twins offer the potential to simulate tumor progression under observed or hypothetical treatment regimens, forecast likely responses, and optimize therapeutic strategies on a patient-by-patient basis. However, realizing this vision requires models that are not only predictive but also mechanistically grounded, data-efficient, and able to integrate multimodal clinical information including imaging, treatment schedules, and molecular markers.
+
+Classical mathematical oncology has made substantial progress toward this goal by modeling tumors as reaction--diffusion systems that describe the balance between local proliferation and spatial invasion. These partial differential equation (PDE) models provide interpretable parameters such as the net proliferation rate and the diffusion coefficient, which can be estimated from imaging data. Extensions of these models have incorporated therapy effects, including chemotherapy-induced cytotoxicity and radiotherapy-induced cell kill, often via linear-quadratic (LQ) formulations. Despite their mechanistic elegance, such models are rarely used in the clinic because they are difficult to calibrate robustly to patient-specific data, often assume homogeneous populations without genomic heterogeneity, and struggle to accommodate discrete events such as surgical resections.
+
+In parallel, the rise of machine learning and deep neural networks has led to data-driven models capable of learning complex tumor growth patterns directly from imaging. Convolutional networks, recurrent architectures, and spatiotemporal transformers have been applied to forecast tumor volumes or segmentations at future timepoints. While powerful, these models are typically black-box, require large training datasets, and do not offer guarantees of biological plausibility. Moreover, purely data-driven approaches are poorly equipped to handle treatment discontinuities, such as sudden reductions in tumor burden after surgery or non-linear survival fractions after radiotherapy. As a result, they often extrapolate poorly outside the range of observed data and lack interpretability for clinical decision-making.
+
+In this work, we introduce the \textbf{Standard-of-Care Digital Twin (SoC-DT)}, a new framework that unifies mechanistic tumor growth modeling with differentiable solvers and genomic personalization. At its core, SoC-DT builds upon a reaction--diffusion PDE for tumor cell density, enriched with explicit models for surgery, chemotherapy, and radiotherapy. Unlike prior approaches, SoC-DT integrates patient-specific genomic markers such as IDH1 mutation, MGMT promoter methylation, 1p/19q codeletion, and ATRX loss, which modulate key biological parameters including proliferation, invasion, and treatment sensitivity. This allows the model to capture not only population-level tumor dynamics but also inter-patient variability arising from molecular heterogeneity.
+
+To render the model trainable on modern computing architectures, we develop two methodological innovations. First, we propose a semi-implicit exponential time-differencing (IMEX--ETD) solver that treats the diffusion term implicitly for stability while solving the reaction and chemotherapy dynamics analytically. This hybrid approach is unconditionally stable for diffusion, preserves positivity and carrying-capacity bounds, and enables efficient integration on 3D MRI grids without requiring excessively small time steps. Second, we introduce an event-aware adjoint method that propagates exact gradients through discrete treatment events. Standard adjoint ODE methods fail in the presence of discontinuities introduced by surgery and radiotherapy. Our event-aware adjoint addresses this by applying closed-form jump conditions to both the forward state and the backward adjoint, yielding mathematically exact gradients with respect to both state and parameters.
+
+The combination of mechanistic modeling, genomic personalization, and differentiable solvers allows SoC-DT to be calibrated directly to multimodal patient data, including serial MRI, treatment logs, and genomic profiles. By leveraging gradient-based optimization, the model can estimate patient-specific proliferation, invasion, and treatment sensitivity parameters, and then use these to forecast tumor evolution under observed or alternative treatment schedules. Importantly, the framework provides theoretical guarantees: the PDE is well-posed and positivity-preserving, the IMEX--ETD solver is stable and convergent, and the event-aware adjoint produces exact gradients consistent with reverse-mode differentiation.
+
+By integrating these elements, SoC-DT bridges the gap between classical mathematical oncology and modern machine learning. It retains the interpretability and biological plausibility of PDE-based models, while gaining the flexibility, scalability, and differentiability required for integration into data-driven pipelines. Our results demonstrate that SoC-DT achieves superior accuracy in predicting tumor evolution, treatment response, and survival compared to both classical PDE baselines and purely data-driven black-box models. We envision SoC-DT as a foundation for patient-specific digital twins in oncology, capable of forecasting trajectories under SoC, evaluating counterfactual interventions, and ultimately informing adaptive clinical decision support.
+
+Our proposed contributions are:
+\begin{itemize}
+    \item We present a \textit{unified PDE} that couples tumor growth with the three pillars of SoC therapy (surgery, chemotherapy, radiotherapy), with parameter modulation by genomics.
+    \item We propose an \textit{IMEX--ETD solver} that integrates diffusion implicitly and reaction/chemo dynamics analytically, ensuring stability and positivity without restrictive step sizes.
+    \item We develop an \textit{event-aware adjoint method} that propagates exact gradients through discrete jumps, enabling robust patient-specific calibration.
+    \item We provide theoretical guarantees on well-posedness, stability, convergence, and gradient consistency.
+    \item We demonstrate, on multi-institutional MRI datasets, that SoC-DT improves prediction of tumor evolution, treatment response, and survival over both classical PDE baselines and data-driven black-box models.
+\end{itemize}
+
+\section{Methods}
+
+\subsection{Background}
+
+\paragraph{Reaction--diffusion models of tumor growth.} 
+A common starting point for modeling tumor cell density $N(x,t)$ is the Fisher--Kolmogorov (Fisher--KPP) equation:
+\begin{equation}
+\frac{\partial N}{\partial t} = D \nabla^2 N + k N \Big(1 - \tfrac{N}{\theta}\Big),
+\end{equation}
+where $D>0$ is the diffusion coefficient, $k>0$ is the proliferation rate, and $\theta>0$ is the carrying capacity. 
+This PDE captures the dual processes of invasion (via diffusion) and logistic growth (via proliferation). 
+Boundary conditions are typically taken as Neumann (no flux) at the skull or organ boundary. 
+
+\paragraph{Semi-discretization.} 
+Discretizing the spatial domain into $M$ voxels yields a high-dimensional ODE system
+\begin{equation}
+\frac{d\mathbf N}{dt} = D \mathbf L \mathbf N + k \mathbf N \odot \Big(1-\tfrac{\mathbf N}{\theta}\Big) - \alpha_{\text{CT}} C(t)\,\mathbf N,
+\end{equation}
+where $\mathbf L$ is the discrete Laplacian operator and $\odot$ denotes elementwise multiplication. 
+Treatment events are represented as instantaneous multiplicative updates:
+\begin{equation}
+\mathbf N^+ = J(\mathbf N^-,\vartheta),
+\end{equation}
+with parameters $\vartheta = \{ D, k, \alpha_{\text{CT}}, \alpha_{\text{RT}}, \beta_{\text{RT}}\}$.
+
+\paragraph{Numerical solvers.} 
+Explicit time-stepping schemes are limited by stability constraints of the form $\Delta t \leq \Delta x^2/(2D)$. 
+Implicit or semi-implicit methods avoid this stiffness. In particular, we adopt an implicit--explicit exponential time-differencing (IMEX--ETD) scheme: 
+\begin{align}
+(I - \Delta t D \mathbf L) \tilde{\mathbf N} &= \mathbf N^n, \\
+N^{n+1}_i &= \frac{a \tilde N_i e^{a \Delta t}}{b \tilde N_i (e^{a \Delta t}-1)+a}, \qquad a = k - \alpha_{\text{CT}}C(t),\ b=k/\theta.
+\end{align}
+This scheme treats diffusion implicitly and proliferation/chemo analytically, preserving positivity and stability for all $\Delta t$.
+
+\subsection{Unified Tumor Growth Model}
+
+We formulate the \textit{Standard-of-Care Digital Twin (SoC-DT)} as a patient-specific biophysical model that describes tumor cell density $N(x,t)$ on the brain MRI domain $\Omega \subset \mathbb{R}^3$. The governing dynamics combine invasion, proliferation, and discrete treatment events (surgery, chemotherapy, radiotherapy):
+
+\begin{equation}
+\begin{aligned}
+\frac{\partial N(x,t)}{\partial t}
+&= \underbrace{\nabla \cdot \big(D(z)\,\nabla N(x,t)\big)}_{\text{diffusion/invasion}} 
++ \underbrace{k(z)\,N(x,t)\!\left(1-\tfrac{N(x,t)}{\theta}\right)}_{\text{logistic proliferation}} - \underbrace{\alpha_{\text{CT}}(z)\,C_{\text{CT}}(t)\,N(x,t)}_{\text{chemotherapy kill}} \\
+&\quad - \underbrace{\sum_m \gamma_s^{(m)}(x)\,\delta\!\big(t-t_s^{(m)}\big)N(x,t)}_{\text{surgery resection}} - \underbrace{\sum_n \Big(\alpha_{\text{RT}}(z)\,d_n + \beta_{\text{RT}}(z)\,d_n^2\Big)\,
+\delta\!\big(t-t_n\big)N(x,t)}_{\text{radiotherapy (LQ model)}}.
+\end{aligned}
+\end{equation}
+
+Here $\theta$ is the cellular carrying capacity; $D(z)$ and $k(z)$ denote diffusion and proliferation rates modulated by patient genomics $z$ (e.g., IDH1, MGMT, 1p/19q, ATRX). Chemotherapy exposure $C_{\text{CT}}(t)$ is modeled as a sum of exponentially decaying pulses at dosing times. Surgery events remove tumor in a mask $R_m(x)$, and radiotherapy events apply multiplicative survival fractions based on dose $d_n$ and radiosensitivity parameters $\alpha_{\text{RT}}(z), \beta_{\text{RT}}(z)$. Initial conditions $N(x,0)$ are estimated from the first MRI scan using diffusion-weighted imaging or ADC maps. No-flux Neumann boundary conditions are imposed at the skull and resection cavity boundaries.
+
+\subsection{Spatial Discretization}
+
+We discretize $\Omega$ on the patient’s MRI voxel grid. Spatial derivatives are approximated with a second-order finite difference Laplacian $\mathbf L$, implemented as a matrix-free 3D stencil with masked Neumann boundaries. This yields a high-dimensional ODE system:
+
+\begin{equation}
+\frac{d\mathbf N}{dt}
+= D\,\mathbf L\,\mathbf N
++ k\,\mathbf N \odot \Big(1-\tfrac{\mathbf N}{\theta}\Big)
+- \alpha_{\text{CT}}\,\mathbf C(t)\odot \mathbf N,
+\end{equation}
+
+with jump conditions applied at surgery and RT events. Here $\mathbf N\in\mathbb{R}^M$ is the vector of voxelwise tumor cell densities, and $\odot$ denotes the Hadamard product. The system dimension $M$ is typically $10^5\!-\!10^6$, corresponding to the number of brain voxels.
+
+\subsection{IMEX--ETD Hybrid Solver}
+
+Tumor dynamics are stiff: diffusion requires small time steps for stability, while proliferation and therapy act locally. To achieve stability and efficiency, we introduce a \textit{semi-implicit exponential time-differencing (IMEX--ETD) scheme}:
+
+\begin{enumerate}
+    \item \textbf{Implicit diffusion step:}
+    \[
+    (I - \Delta t\,D\,\mathbf L)\,\tilde{\mathbf N} = \mathbf N^n,
+    \]
+    solved by conjugate gradient (CG) with Jacobi preconditioning. The operator is an $M$-matrix, ensuring positivity of $\tilde{\mathbf N}$.
+
+    \item \textbf{Closed-form reaction/chemo update:} \\
+    Each voxel is advanced analytically for 
+    $\dot N = (k-\alpha C)N - \tfrac{k}{\theta}N^2$,  
+    yielding the Riccati solution
+    \[
+    N^{n+1} = \frac{a\,\tilde N\,e^{a\Delta t}}
+    {b\,\tilde N (e^{a\Delta t}-1)+a},\quad
+    a=k-\alpha C,\quad b=k/\theta.
+    \]
+    This update preserves $0\le N\le \theta$ exactly and allows larger time steps than explicit methods.
+
+    \item \textbf{Treatment events:} \\
+    At surgery time $t_s$: $N^+=(1-R)\odot N^-$. \\
+    At RT time $t_n$: $N^+=N^-\odot \exp(-\alpha_{\text{RT}}d_n-\beta_{\text{RT}}d_n^2)$. \\
+    These multiplicative jumps are applied exactly at event boundaries.
+\end{enumerate}
+
+This scheme is first-order accurate in time and second-order in space, unconditionally stable for diffusion, and positivity-preserving without clamping.
+
+\subsection{Event-Aware Adjoint for Gradient Computation}
+
+To calibrate model parameters from data, we require gradients of the loss with respect to $\{D,k,\alpha_{\text{CT}},\alpha_{\text{RT}},\beta_{\text{RT}}\}$. Classical adjoint ODE methods break at discontinuities. We therefore develop an \textit{event-aware adjoint}:
+
+\begin{itemize}
+    \item \textbf{Between events:} the adjoint satisfies  
+    $-\dot{\lambda}=(\partial_{\mathbf N}F(\mathbf N,t))^\top \lambda$,  
+    integrated backward with the same IMEX--ETD scheme.
+
+    \item \textbf{At events:} exact adjoint jump rules are applied. For RT,
+    \[
+    \lambda^- = s\odot \lambda^+,\quad 
+    s=\exp(-\alpha_{\text{RT}}d-\beta_{\text{RT}}d^2),
+    \]
+    and boundary gradients
+    \[
+    \frac{\partial \mathcal L}{\partial \alpha_{\text{RT}}}\mathrel{+}= -\sum_x \lambda^+_x N^+_x d_x,\quad
+    \frac{\partial \mathcal L}{\partial \beta_{\text{RT}}}\mathrel{+}= -\sum_x \lambda^+_x N^+_x d_x^2.
+    \]
+    For surgery, $\lambda^-=(1-R)\odot \lambda^+$.
+\end{itemize}
+
+This segmented adjoint guarantees exact gradient propagation through continuous dynamics and discrete jumps, enabling stable gradient-based optimization.
+
+\subsection{Calibration and Training}
+
+We calibrate patient-specific parameters by minimizing a composite differentiable loss:
+\[
+\mathcal L = \lambda_{\text{Dice}}\mathcal L_{\text{Dice}} 
++ \lambda_{\text{Vol}}\mathcal L_{\text{Vol}} 
++ \lambda_{\text{Evt}}\mathcal L_{\text{Event}} 
++ \lambda_{\text{Phys}}\mathcal L_{\text{Residual}} 
++ \lambda_{\text{Reg}}\mathcal L_{\text{Reg}},
+\]
+where terms respectively measure voxelwise overlap (Dice), tumor volume error, consistency with surgery/RT effects, PDE residuals at collocation points, and biological plausibility (positivity, genomic priors). The solver and adjoint are implemented in PyTorch, enabling end-to-end training with Adam or LBFGS optimizers. Calibration is performed using observed MRIs at baseline and follow-up; later MRIs are reserved for validation.
+
+% \subsection{Theoretical Guarantees}
+
+% We establish the following properties (proofs in Appendix):
+
+% \begin{enumerate}
+%     \item \textbf{Well-posedness:} The PDE admits a unique weak solution with $0\le N(x,t)\le \theta$ for all $t$.
+%     \item \textbf{Solver stability:} The IMEX--ETD scheme is unconditionally stable for diffusion and preserves positivity/invariance under logistic--chemo dynamics.
+%     \item \textbf{Convergence:} The numerical method is first-order in time and second-order in space.
+%     \item \textbf{Adjoint correctness:} The event-aware adjoint reproduces exact gradients through continuous and discrete dynamics.
+%     \item \textbf{Gradient consistency:} The adjoint gradients coincide with reverse-mode automatic differentiation through the unrolled solver.
+% \end{enumerate}
+
+% Together, these guarantees provide a rigorous foundation for patient-specific tumor digital twins that are numerically stable, differentiable, and biologically consistent.

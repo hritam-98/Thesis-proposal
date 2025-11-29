@@ -1,0 +1,177 @@
+% \begin{minipage}{0.2\textwidth}
+%     % \label{tab:table2}
+% \small
+%   \centering
+%     \captionof{\textbf{Table 2.A}}{ Survival Analysis}
+%   \scalebox{0.8}{
+%       \begin{tabular}{|c|c|c|}
+%         \hline
+%         - &  c-index($\uparrow$)\\
+%         \hline
+%         DDPM & 0.54±0.08\\
+%         CN & 0.52±0.14\\
+%         % CN (Brain+Tumor) & 0 & 0 & 0\\
+%         % CN (Struc.) & 0 & 0 & 0\\
+%         \hline
+%         Ours & \textbf{0.57±0.12}\\
+%         \hline
+%         \end{tabular}
+%         }
+% \end{minipage}%
+% \begin{minipage}{0.7\textwidth}
+% % \label{tab:table3}
+% \small
+%   \centering
+%   \captionof{\textbf{Table 2.B}}{ Ablation experiments 
+%   % \pp{report F1, prec, recall as decimals}
+%   }
+%   \scalebox{0.8}{
+%     \begin{tabular}{|c|c|c|c|c|c|c|}
+%     \hline
+%     - & \multicolumn{2}{c|}{IQ} & \multicolumn{3}{c|}{Response pred.} & Surv. \\
+%     \hline
+%     - &  MMD($\downarrow$) & SSIM($\uparrow$) & F1($\uparrow$) & Precision($\uparrow$) & Recall($\uparrow$) & c-index($\uparrow$)\\
+%     \hline
+%     Stage-1 & 1.0789 & 0.2256 & 0.70±0.03 & \textbf{0.82±0.07} & 0.72±0.05 & 0.47±0.04\\
+%     Stage-2 & 2.3528 & 0.2034 & 0.64±0.13 & 0.56±0.15 & 0.74±0.09 & 0.54±0.07\\
+%     \hline
+%     Ours & \textbf{0.0330} & \textbf{0.2979} & \textbf{0.76±0.13} & 0.79±0.16 & \textbf{0.75±0.12} & \textbf{0.57±0.12}\\
+%     \hline
+%     \end{tabular}
+%     }
+% \end{minipage}
+% \begin{minipage}{0.7\textwidth}
+% % \label{tab:table3}
+% \small
+%   \centering
+%   \captionof{\textbf{Table 2.B}}{ Ablation experiments \pp{report F1, prec, recall as decimals}}
+%   \scalebox{0.8}{
+%     \begin{tabular}{|c|c|c|c|c|c|c|}
+%     \hline
+%     - & \multicolumn{2}{c|}{IQ} & \multicolumn{3}{c|}{Response pred.} & Surv. \\
+%     \hline
+%     - &  MMD($\downarrow$) & SSIM($\uparrow$) & F1($\uparrow$) & Precision($\uparrow$) & Recall($\uparrow$) & c-index($\uparrow$)\\
+%     \hline
+%     Stage-1 & 1.0789 & 0.2256 & 70.27±3.37 & \textbf{82.00±7.78} & 72.86±5.00 & 0.47±0.04\\
+%     Stage-2 & 2.3528 & 0.2034 & 64.04±13.28 & 56.53±15.42 & 74.57±9.62 & 0.54±0.07\\
+%     \hline
+%     Ours & \textbf{0.0330} & \textbf{0.2979} & \textbf{76.60±13.55} & 79.84±16.36 & \textbf{75.71±12.29} & \textbf{0.57±0.12}\\
+%     \hline
+%     \end{tabular}
+%     }
+% \end{minipage}
+
+% \begin{table}
+% \centering
+% \caption{Survival Analysis.}\label{tab2}
+%     \scalebox{0.7}{
+%       \begin{tabular}{|c|c|c|}
+%         \hline
+%         - &  c-index($\uparrow$)\\
+%         \hline
+%         DDPM & 0.54±0.08\\
+%         CN & 0.52±0.14\\
+%         % CN (Brain+Tumor) & 0 & 0 & 0\\
+%         % CN (Struc.) & 0 & 0 & 0\\
+%         \hline
+%         Ours & \textbf{0.57±0.12}\\
+%         \hline
+%         \end{tabular}}
+% \end{table}
+
+\begin{table}[t]
+\parbox{.33\linewidth}{
+
+\centering
+\caption{Survival Analysis.}
+\scalebox{0.8}{
+\label{tab2}
+      \begin{tabular}{ccc}
+      
+        \hline
+        - &  c-index($\uparrow$)\\
+        \hline
+        DDPM & 0.54±0.08\\
+        CN & 0.52±0.14\\
+        % CN (Brain+Tumor) & 0 & 0 & 0\\
+        % CN (Struc.) & 0 & 0 & 0\\
+        \hline
+        Ours & \textbf{0.57±0.12}\\
+        \hline
+        \end{tabular}}
+
+}
+\hfill
+\parbox{.7\linewidth}{
+
+\centering
+\caption{Ablation experiments.}
+  \scalebox{0.72}{
+      \label{tab3}
+    \begin{tabular}{ccccccc}
+
+    \hline
+    - & \multicolumn{2}{c}{IQ} & \multicolumn{3}{c}{Response pred.} & Surv. \\
+    \hline
+    - &  MMD($\downarrow$) & SSIM($\uparrow$) & F1($\uparrow$) & Precision($\uparrow$) & Recall($\uparrow$) & c-index($\uparrow$)\\
+    \hline
+    Stage-1 & 1.0789 & 0.2256 & 0.70±0.03 & \textbf{0.82±0.07} & 0.72±0.05 & 0.47±0.04\\
+    Stage-2 & 2.3528 & 0.2034 & 0.64±0.13 & 0.56±0.15 & 0.74±0.09 & 0.54±0.07\\
+    \hline
+    Ours & \textbf{0.0330} & \textbf{0.2979} & \textbf{0.76±0.13} & 0.79±0.16 & \textbf{0.75±0.12} & \textbf{0.57±0.12}\\
+    \hline
+    \end{tabular}}
+}
+\end{table}
+
+% \subfloat[Survival Analysis.]{
+% \scalebox{0.7}{
+%       \begin{tabular}{|c|c|c|}
+%         \hline
+%         - &  c-index($\uparrow$)\\
+%         \hline
+%         DDPM & 0.54±0.08\\
+%         CN & 0.52±0.14\\
+%         % CN (Brain+Tumor) & 0 & 0 & 0\\
+%         % CN (Struc.) & 0 & 0 & 0\\
+%         \hline
+%         Ours & \textbf{0.57±0.12}\\
+%         \hline
+%         \end{tabular}}
+%         }
+% \quad
+% \subfloat[caption]{
+%   \scalebox{0.7}{
+%     \begin{tabular}{|c|c|c|c|c|c|c|}
+%     \hline
+%     - & \multicolumn{2}{c|}{IQ} & \multicolumn{3}{c|}{Response pred.} & Surv. \\
+%     \hline
+%     - &  MMD($\downarrow$) & SSIM($\uparrow$) & F1($\uparrow$) & Precision($\uparrow$) & Recall($\uparrow$) & c-index($\uparrow$)\\
+%     \hline
+%     Stage-1 & 1.0789 & 0.2256 & 0.70±0.03 & \textbf{0.82±0.07} & 0.72±0.05 & 0.47±0.04\\
+%     Stage-2 & 2.3528 & 0.2034 & 0.64±0.13 & 0.56±0.15 & 0.74±0.09 & 0.54±0.07\\
+%     \hline
+%     Ours & \textbf{0.0330} & \textbf{0.2979} & \textbf{0.76±0.13} & 0.79±0.16 & \textbf{0.75±0.12} & \textbf{0.57±0.12}\\
+%     \hline
+%     \end{tabular}}
+% }
+
+
+
+
+% \begin{table}
+% \centering
+% \caption{Ablation.}\label{tab1}
+% \begin{tabular}{|c|c|c|c|c|c|c|}
+% \hline
+% - & \multicolumn{2}{c|}{IQ} & \multicolumn{3}{c|}{Response pred.} & Surv. \\
+% \hline
+% - &  MMD & SSIM & AUC & Precision & Recall & c-index\\
+% \hline
+% MA & 1.9707 & 0.2193 & 0 & 0 & 0\\
+% cbi-Adapter & 5.4232 & 0.2043 & 0 & 0 & 0\\
+% \hline
+% Ours & 0 & 0 & 0 & 0 & 0\\
+% \hline
+% \end{tabular}
+% \end{table}

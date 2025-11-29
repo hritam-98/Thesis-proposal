@@ -1,0 +1,140 @@
+\chapter{GazeDiff: A radiologist visual attention guided diffusion model for zero-shot disease classification}
+% \chapter{}
+% \section*{GazeDiff: A radiologist visual attention guided diffusion model for zero-shot disease classification}
+
+\section{Introduction}
+Understanding radiologists' eye gaze patterns is crucial to deciphering the intricacies of spatial presentation of disease patterns in radiological scans. This auxiliary signal, in the form of eye gaze maps, has been recently harnessed by deep learning systems for medical image diagnosis~\cite{bhattacharya2022radiotransformer,bhattacharya2022gazeradar}. 
+Medical experts dedicate years to honing their skills in diagnosing diseases from radiology images, meticulously mastering the identification of intricate disease patterns. This experience enables their visual-cognitive working mechanism to modify/improve with time and, in turn, finesses their way of looking at scans~\cite{bertram2016eye,kelahan2019radiologist,tourassi2013investigating}. Hence, the visual patterns of an expert can provide critical sub-visual information for a deep learning model to improve its meta-understanding of a radiology image~\cite{stember2020integrating}. 
+%On the other hand, in computer vision, a model can predict a class/logits better if it can generate the image first. This fact goes back deep into the psychological paradigm of mechanisms to improve deep learning models. 
+
+\begin{figure}[htbp]
+\centering
+\floatconts
+  \label{fig:teaser}
+  {\caption{Three methods for generating CXRs from radiologists' transcripts. \textit{GazeDiff} (ours) generates more clinically accurate CXRs compared to baselines.
+  }}
+  {\includegraphics[width=0.75\linewidth]{Figures/midl2024_teaser.pdf}}
+\end{figure}
+
+Several works have been done in the last decade on generative modeling with a special focus on content generation. Recently, a significant improvement has been made on this front with diffusion models.  Diffusion models are likelihood-based generative models that model the data distribution via an
+iterative noising and denoising procedure~\cite{ho2020denoising} and achieve state-of-the-art performance in text-based image generation. Improvements have been made in diffusion models by introducing additional controls~\cite{zhang2023adding}. Furthermore, conditional generative models can be converted to a classifier~\cite{ng2001discriminative} and, similarly, text-to-image diffusion models can be used as zero-shot classifiers without any additional training~\cite{li2023your}. This can be achieved by repeatedly adding noise to the input image and computing a Monte Carlo estimate of the expected noise reconstruction losses for every class in the dataset. 
+%This method outperforms other zero-shot classifier baselines significantly.
+Recent advances in controllable diffusion models enable text-to-image diffusion models with additional controls for guided image generation. Providing additional controls can be done in two ways: a) training the diffusion models from scratch~\cite{huang2023composer}, and b) introducing light-weight adapters into pretrained diffusion models~\cite{zhang2023adding,li2023gligen,mou2023t2i}. More recently, multiple controls are also used to generate more diverse images~\cite{zhang2023adding,zhao2023uni,qin2023unicontrol}. Deep learning models can recognize a shape better if they can learn to generate better~\cite{hinton2007recognize}. This fact goes back deep into the psychological paradigm of mechanisms to improve deep models, where generative modeling can act as a crucial player in discriminative tasks like classification. In medical image generation tasks, clinically explainable conditions and text conditions are important in generating realistic radiology images; this is still relatively unexplored. 
+% In order to generate accurate medical images, clinical conditions as well as medically accurate 
+% captions or 
+% text conditions are important to reduce unrealistic hallucinations. 
+
+Radiologists' eye gaze patterns are strong clinical meta-features that are highly relevant in understanding disease patterns and associated diagnoses. \textit{Can these eye gaze patterns serve as suitable controls for diffusion models?} In this work, we propose a novel approach to integrate this expert visual attention as an additional control to the text-to-image diffusion models. Here, the text condition is the radiologist's transcript while viewing an image and contains disease-specific and context-rich information.
+%that serves as excellent captions in the text conditioning of the diffusion model. 
+Our proposed architecture, \textit{GazeDiff}, utilizes these text conditions and visual attentions as additional controls for
+% hallucinations in 
+medical image generation (Figure 3.1).
+% \textit{GazeDiff}, utilizes the experts' visual attention as condition and transcript as radiology image captions and addresses the most important clinically relevant problem of unrealistic hallucinations in medical image generation.
+
+Even though machine learning models can benefit from experts' eye gaze patterns, it is time-consuming, expensive, and often impractical to obtain eye gaze in real-time decision-making scenarios. We address this problem by adapting \textit{GazeDiff} as a zero-shot classifier. Similar to ~\cite{li2023your}, the gaze-conditioned stable diffusion model is used as a zero-shot classifier without any additional training. 
+%This implies that no additional training is done either with eye gaze or samples from the training set. 
+In our work, we show that the proposed method outperforms the baselines in classifying both known and unknown classes. %Finally, this gaze-conditioned diffusion model can be used as a zero-shot classifier for medical image classification. 
+In summary, we propose a novel gaze-guided zero-shot diffusion classifier, \textit{GazeDiff}, for pulmonary disease classification.\\
+\textbf{Motivation and Overview.} The motivation for our work stems from generating clinically accurate medical images. We hypothesize that the context-rich visuo-cognitive information of radiologists' eye gaze patterns can be used as a clinically-relevant condition for image generation. 
+%The key contributions of this paper are mentioned in the following points: a) we propose to add the eye gaze patterns of experts as additional control and radiologists' transcript as prompt to the text-to-image diffusion models. b) we use this finetuned diffusion model as a zero-shot classifier for downstream pulmonary diseases like pneumonia and tuberculosis classification tasks. 
+% \mb{First, ... radiologists' transcripts as text condition along with eye gaze patterns of experts' as an additional control to text-to-image diffusion models. }
+To do this, first, we add the eye gaze patterns of experts as additional controls and radiologists' transcripts as text conditions to the text-to-image diffusion models. Then, we show that this helps in generating clinically accurate images and finally we use this finetuned diffusion model as a zero-shot classifier for downstream pulmonary diseases like pneumonia and tuberculosis classification tasks.
+% \pp{The motivation has not been changed since we discussed}
+
+\begin{figure}[htbp]
+\centering
+\floatconts
+  \label{fig:midl_main}
+  {\caption{\textbf{Overview of \textit{GazeDiff} architecture.} Radiologist's eye gaze patterns and the corresponding transcripts are collected. First, the Stable Diffusion block (SD-CXR) is locked and a trainable copy is created connected with zero convolution blocks to train with radiologists' eye gaze patterns as conditions. Then, a chest x-ray image $\chi$ and classifier prompt are fed to the finetuned gaze-conditioned model (CN-Gaze). This is used as a zero-shot classifier using the classifier objective.}}
+  {\includegraphics[width=1\linewidth]{Figures/midl2024_main.pdf}}
+\end{figure}
+
+\section{Methods}
+% \pp{somewhere you need to motivate the global/focal HVA. What they are? why are they needed etc}
+Figure 3.2 shows the pipeline on the \textit{GazeDiff} architecture. \textit{GazeDiff} consists of three major components: the Stable Diffusion (SD-CXR) model~\cite{rombach2022high} 
+%pre-training with CXR images and prompts 
+(shown in \textcolor{LightYellow}{yellow} and \textcolor{LightRed}{red}), the CN-Gaze model that enhances the SD-CXR with more radiologists' eye gaze patterns as additional controls,  (shown in \textcolor{LightGreen}{green}), and 
+%\textit{GazeDiff} that calculates 
+finally the class conditioned density estimates are calculated from the 
+%gaze-\textit{controlled} SD-CXR model,
+CN-Gaze model,
+(shown in \textcolor{LightBlue}{blue}) 
+% \pp{has not been changed}. 
+First, we provide a preliminary overview of diffusion models. In Section \ref{gaze_as_control}, we propose a method to use radiologists' eye gaze patterns as additional controls for text-to-image diffusion models, and in Section \ref{zero_shot_classification}, we discuss a technique to use diffusion models as zero-shot classifiers.
+
+\noindent\textbf{Preliminary.} Diffusion probabilistic models~\cite{ho2020denoising} or diffusion models are generative models with a parameterized Markov chain trained using variational inference. Let us consider an input image $x$, the diffusion or forward process (shown in \textcolor{LightYellow}{yellow} in Figure 3.2) is a fixed Markov process that adds Gaussian noise $\epsilon\sim\mathcal{N}(\mu, \sigma^2)$ to $x$, according to a variance schedule $\beta=\{\beta_1,...,\beta_T\}$, shown as $q(x_{1:T}|x_0):=\prod q(x_t|x_{t-1})$, where $q(x_t|x_{t-1}:=\mathcal{N}(x_t;\sqrt{1-\beta_t}x_{t-1};\beta_t I))$. And, the reverse process(shown in \textcolor{LightRed}{red} in \figureref{fig:main}) is a learned Gaussian transition to denoise $x$, which can be conditioned on a variable $c$, shown as $p_{\theta}(x_{0:T}):=p(x_T)\prod p_{\theta}(x_{t-1}|x_t)$. In our case, $x$ is a CXR image, $c$ is the radiologist's findings (radiologist's transcripts and disease labels), and $T$ is the number of timesteps. So, diffusion models define $x_0$ conditioned on $c$ as $p_\theta(x_0|c)=\int_{x_{1:T}}p(x_T)\prod p_\theta(x_{t-1}|x_t,c)dx_{1:T}$ with $p_\theta(x_{t-1}|x_t):=\mathcal{N}(x_{t-1};\mu_\theta(x_t, t), \sigma_\theta(x_t,t))$. Now, the diffusion model is trained to minimize the \textit{variational lower bound} (ELBO) of the log-likelihood, defined as,
+\begin{equation}
+\label{first_equation}
+    \log p_\theta(x_0|c)\geq\mathbb{E}_q\left[\log\frac{p_\theta(x_{0:T}, c)}{q(x_{1:T}|x_0)}\right]
+\end{equation}
+First, we train the SD with CXR images and we term this model SD-CXR. Then, radiologists view a CXR image $\mathcal{I}$ and generate eye gaze patterns $\mathbb{G}$, discussed in detail in \ref{gaze_as_control}. Similar to ~\cite{bhattacharya2022radiotransformer,bhattacharya2022gazeradar}, Human Visual Attention(HVA) maps are computed from $\mathbb{G}$. In this work, we compute separate Focal HVA and Global HVA maps. The focal HVA captures fine-grained disease-relevant features while the global HVA captures coarse disease-relevant features; a weighted combination of these maps captures the entire feature space of disease-relevant regions.
+%, discussed in detail in Appendix \ref{appendix_hva}.
+\subsection{Gaze as an additional control for Text-to-Image diffusion} 
+\label{gaze_as_control}
+Here, we discuss CN-Gaze, in which the radiologists' eye gaze patterns are injected as additional conditions into the SD-CXR model. Let us assume that the SD-CXR model is $\mathcal{F}(.)$. We represent radiologists' eye gaze patterns as $\mathbb{G}_r\in R^{(\mathbb{F}, \mathcal{T})}$, where $r\in\{1, 2, ..., \mathcal{R}\}$. Here, $\mathbb{F}$ are the eye gaze fixations over time $\mathcal{T}$ and $\mathcal{R}$ is the number of radiologists whose eye gaze are collected for CXR image $\mathcal{I}\in\mathbb{R}^{H\times W\times C}$ with $\{H, W, C\}$ are height, width, and number of channels of the image. Now, HVA edge maps are computed for Global and Focal HVA from $\mathbb{G}$, represented as $\mathbb{G}'$ 
+%(discussed in detail in the Appendix \ref{appendix_hva})
+. Similar to ~\cite{zhang2023adding}, for training with additional control $\mathbb{G}'$, we freeze $\mathcal{F}(.)$ with initial parameters represented as $\Theta$ and clone the frozen model parameters into a \textit{trainable} model to train with the gaze condition, shown as $\Theta_\mathbb{G}'$. The input $\mathcal{I}$ is fed to both $\mathcal{F}_\Theta(.)$ and $\mathcal{F}_{\Theta_\mathbb{G}'}(.)$ in a manner where $\mathcal{F}_{\Theta_\mathbb{G}'}$ blocks are connected to $\mathcal{F}_\Theta$ blocks through \textit{zero convolution}(represented as $\mathbb{Z}(.)$, which is a $Conv_{1\times1}$ layer with $W=0$ and $b=0$) layers, as shown in \figureref{fig:main}. The output $y_\mathbb{G}'$ is shown as $y_\mathbb{G}=\mathcal{F}_\Theta(\mathcal{I})+\mathbb{Z}_2(\mathcal{F}_{\Theta_\mathbb{G}}(\mathcal{I}+\mathbb{Z}_1(\mathbb{G})))$. In our case, the radiologist's eye gaze patterns are represented as two separate entities, namely, Focal HVA and Global HVA. Hence, two separate ControlNets are trained, $\mathcal{F}_{\Theta_f}$, and $\mathcal{F}_{\Theta_g}$. The resulting outputs from these ControlNets are added with no extra weighting or linear interpolation to make it a Multi-ControlNet $\mathcal{F}_{\Theta_f}$. Hence, $y_\mathbb{G}'$ can be represented as a weighted combination of focal-conditioned, $y_f$ and global-conditioned, $y_g$, shown as,
+\begin{equation}
+\label{second_equation}
+    y_\mathbb{G}= \lambda_1 y_f+\lambda_2 y_g, \lambda_1, \lambda_2 \in \mathbb{R}^+,
+    \begin{rcases}
+        y_f=\mathcal{F}^1_\Theta(\mathcal{I})+\mathbb{Z}^1_2(\mathcal{F}^1_{\Theta_{\mathbb{G}_f}}(\mathcal{I}+\mathbb{Z}^1_1(\mathbb{G}_f)))\\
+        y_g=\mathcal{F}^2_\Theta(\mathcal{I})+\mathbb{Z}^2_2(\mathcal{F}^2_{\Theta_{\mathbb{G}_g}}(\mathcal{I}+\mathbb{Z}^2_1(\mathbb{G}_g)))
+    \end{rcases}
+    \text{HVA}
+\end{equation}
+\subsection{Zero-Shot classification} 
+\label{zero_shot_classification}In common medical scenarios, during real-time inference, radiologists' eye gaze patterns and transcripts are not available. Here we discuss how CN-Gaze is used for for zero-shot classification. Given each noised sample $x_t=\sqrt{\alpha_t}x+\sqrt{1-\alpha_t}\epsilon$, diffusion model learns $\epsilon_\theta(x_t,c)$. Using this parameterization, \equationref{first_equation} can be rewritten as, $-\mathbb{E}[\sum^T_{t=2}w_t\norm{\epsilon-\epsilon_\theta(x_t,c)}^2-\log p_\theta(x_0|x_1,c)]+C$. From ~\cite{li2023your}, assuming $w_t=1$ and $\log p_\theta(x_0|x_1,c)\approx0$ as $T=1000$ is large, the simplified ELBO term is represented as $-\mathbb{E}_{t,\epsilon}\left[\norm{\epsilon-\epsilon_\theta(\mathcal{I}_t,c)}^2\right]+C$.\\
+Now, classification tasks using generative models can be defined using Bayes Theorem as $p_\theta(c_i|\mathcal{I})=\frac{p(c_i)p_\theta(\mathcal{I}|c_i)}{\sum_jp(c_j)p_\theta(\mathcal{I}|c_j)}$, where $c_i$ is the label, and $\mathcal{I}$ is the input image. Using the simplified ELBO term, it can be re-written as $p_\theta(c_i|\mathcal{I})=\frac{exp\big(-\mathbb{E}_{t,\epsilon}\left[\norm{\epsilon-\epsilon_\theta(\mathcal{I}_t,c_i)}^2\right]\big)}{\sum_jexp\big(-\mathbb{E}_{t,\epsilon}\left[\norm{\epsilon-\epsilon_\theta(\mathcal{I}_t,c_j)}^2\right]\big)}$. In our case, from \equationref{second_equation}, $p_\theta(c_i|\mathcal{I})$ can be rewritten as $p_\Theta(c_{(f\oplus g)_i}|\mathcal{I})$, shown as
+\begin{equation}
+\label{third_equation}
+    p_{\Theta}(c_{(f\oplus g)_i}|\mathcal{I}) = \frac{exp\bigg(-\mathbb{E}_{t,\epsilon}\left[\norm{\epsilon-\epsilon_{\Theta_{(f\oplus g)}}(\mathcal{I}_t,c_{(f\oplus g)_i})}^2\right]\bigg)}{\sum_jexp\bigg(-\mathbb{E}_{t,\epsilon}\left[\norm{\epsilon-\epsilon_{\Theta_{(f\oplus g)}}(\mathcal{I}_t,c_{(f\oplus g)_j})}^2\right]\bigg)}
+\end{equation}
+Then, an unbiased Monte Carlo estimate is calculated for each expectation by sampling $N(t_i, \epsilon_i)$, shown as $\frac{1}{N}\sum_{i=1}^{N}\norm{\epsilon_i -\epsilon_\Theta(\sqrt{\alpha_t}\mathcal{I}+\sqrt{1-\alpha_t}\epsilon_i, c_j)}^2$. Now, plugging this formulation into \equationref{third_equation} makes the zero-shot \textit{GazeDiff} classifier.
+
+\section{Results}
+\subsection{Datasets and Experiments} We use the radiologist's eye gaze and corresponding transcriptions from publicly available Eye Gaze Data for Chest X-rays~\cite{karargyris2021creation,Karargyris2020} (n=1083). For zero-shot classification, we show results on two pneumonia classification and two tuberculosis classification datasets. For pneumonia classification, we use the test set of publicly available Cell Pneumonia dataset~\cite{kermany2018identifying} and RSNA Pneumonia Detection challenge dataset~\cite{shih2019augmenting}. For tuberculosis classification, we use the NLM MCU~\cite{candemir2013lung,jaeger2013automatic,jaeger2014two} and CHN~\cite{jaeger2014two} dataset which are obtained from Montgomery County, Maryland, USA and Shenzhen No. 3 People’s Hospital in China, respectively. The REFLACX dataset~\cite{bigolin2022reflacx,lanfredi2021reflacx} is used for evaluating the quality of the generated images.\\
+For finetuning, we train the SD v1.5 for $15000$ steps with image size of $512\cross512$ on 1 Quadro RTX 8000 (48 GB) with a batch size of 4 and a learning rate of $1e-5$. With this finetuned SD as the base, we train a ControlNet model with HVA edge maps. Here we compute Canny edges~\cite{canny1986computational} of the global and focal HVA maps separately, as shown in Figure 3.3. This training was performed for $10$ epochs with a batch size of $2$ and a learning rate of $1e-5$. During inference, we merge the global and focal ControlNets with UniPCMultistepScheduler~\cite{zhao2023unipc} for sampling. The number of time steps is set to 50 and the condition scale is set to 2.5. Also, we use $\ell_2$ norm for $\epsilon$-prediction error.
+\subsection{Quantitative Results}
+We show results on the known class (samples from this class present in training SD-CXR and CN-Gaze), i.e. pneumonia classification, and the unknown class (samples from this class not present in training SD-CXR and CN-Gaze), i.e. tuberculosis classification.\\
+\input{Tables/table_1}
+\textbf{Evaluation of Zero-shot classification Performance.} \textit{GazeDiff} is compared against standard diffusion models like SD, ControlNet trained on natural images, and the same models finetuned on CXRs (i.e. SD-CXR and CN-CXR). We also evaluate the performance of \textit{GazeDiff} against RoentGen, a baseline SD model finetuned with CXR images. To measure the classification performance, we report Accuracy($\uparrow$) and F1-score($\uparrow$) in Table 3.1,
+%, and we report additional metrics in Appendix \tableref{tab:quantitative_appendix}.
+\textit{GazeDiff} outperforms the baselines on all 4 benchmark datasets for Pneumonia and Tuberculosis classification. We observe that \textit{GazeDiff} outperforms the finetuned SD model by \textbf{0.62$\pm$0.48\%} [Cell: 1.35\%, RSNA: 0.60\%, CHN: 0.51\%, MCU: \textit{no improvement}], the finetuned ControlNet model by \textbf{1.15$\pm$0.65\%}  [Cell: 2.16\%, RSNA: 0.66\%, CHN: 0.51\%, MCU: 1.27\%] and RoentGen by \textbf{15.60$\pm$4.55\%}  [Cell: 8.90\%, RSNA: 17.13\%, CHN: 14.87\%, MCU: 21.51\%].\\ 
+\input{Tables/table_3}
+\textbf{Evaluation of image quality}. In Table 3.2, we report FID($\downarrow$), and CLIP-score($\uparrow$) to evaluate the performance of \textit{GazeDiff} for generated images quality and compare it with ControlNet. We show that \textit{GazeDiff} outperforms ControlNet on 4 pulmonary disease types. 
+%Additional results are reported in Appendix \tableref{tab:qualitative_appendix_1} and \tableref{tab:qualitative_appendix_2}.
+\subsection{Ablation Analysis}
+\begin{figure}[htbp]
+\floatconts
+  \label{fig:ablation}
+  {\caption{\textbf{Ablation Analysis.} (a.*) images for focal HVA computations. (b.*) images for global HVA computations. (*.1) raw fixations overlayed on the CXR. (*.2) the HVA map. (*.3) the canny edge map. (*.4) the \textit{GazeDiff} generated CXR. The \textcolor{red}{red arrows} show disease patterns generated in the HVA regions.
+  % \pp{what about the arrows?}
+  }}
+  {\includegraphics[width=1.0\linewidth]{Figures/midl2024_ablation.pdf}}
+\end{figure}
+In Table 3.3, we show the performance of \textit{GazeDiff}, when trained with different human visual attentions. From a radiologist's eye gaze patterns, we calculated two different visual attention patterns, namely global attention and focal attention.
+%, described in detail in Appendix \ref{appendix_hva}. 
+Here, we observe that the ControlNet finetuned with the combined global and focal attention mechanisms generate better noise representation for zero-shot classifications and outperform the Global model by \textbf{1.35\%} and the Focal model by \textbf{1.62\%}.\input{Tables/table_2}In Figure 3.3, we show the generated CXRs for the different human visual attention canny edge maps. Here, we observe that the generated images show distinct irregularities in locations where there are canny edges of the human visual attentions. This demonstrates the robust interpretation of the experts' eye gaze content semantics for medical image generation. 
+
+\subsection{Qualitative Results}
+\begin{figure}[htbp]
+\floatconts
+  \label{fig:gd_qualitative_1}
+  {\caption{\textbf{Qualitative Results.} We show the CXRs generated by \textit{GazeDiff} based on the radiologists' transcript as text conditions. We show the generated pathology/object mentioned in the radiologists' transcript in \textcolor{red}{red box}.}}
+  {\includegraphics[width=1.0\linewidth]{Figures/midl2024_qualitative.pdf}}
+\end{figure}
+In Figure 3.5, we compare the generated CXRs from  \textit{GazeDiff} with different baselines like Stable Diffusion, ControlNet, and RoentGen for pneumonia and tuberculosis disease names as text conditions. Here, we observe that the \textit{GazeDiff} generates more realistic disease patterns when compared to the baselines. We also show the location of the generated disease patterns annotated by a radiologist (7 years experience). In Figure 3.4, we show the generated CXRs of the proposed method
+%and baselines 
+for different transcriptions as text conditions. We show the location of the generated disease patterns annotated in red.  \textit{GazeDiff} not only generates disease patterns/irregularities and devices (text highlighted in \textcolor{red}{red}) as mentioned in the transcript but also generates them in the mentioned location (text highlighted in \textcolor{SkyBlue}{blue}).
+% \subsection{Discussions} 
+\begin{figure}[htbp]
+\floatconts
+  \label{fig:gd_qualitative_2}
+  {\caption{\textbf{Qualitative Comparisons.} We compare the CXRs generated by \textit{GazeDiff} with baselines based on a class-conditioned prompt. \textcolor{red}{red arrows/bounding box} show the generated pathology.
+  % \pp{check Known, Unknown}
+  }}
+  {\includegraphics[width=0.9\linewidth]{Figures/midl2024_2.pdf}}
+\end{figure}
+
+% \section{Discussions}

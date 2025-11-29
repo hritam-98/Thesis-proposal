@@ -1,0 +1,564 @@
+\chapter{BrainMRDiff: A Diffusion Model for Anatomically Consistent Brain MR Synthesis}
+% \section*{BrainMRDiff: A Diffusion Model for Anatomically Consistent Brain MR Synthesis}
+
+\section{Introduction}
+Each year, an estimated 300,000 individuals worldwide are diagnosed with brain tumors~\cite{bray2024global}. Multiparametric Magnetic Resonance Imaging (MRI) serves as the gold standard for detecting and characterizing these tumors, providing high-resolution information necessary for accurate diagnosis, treatment planning, and monitoring. However, in clinical practice, the acquisition of MRI sequences faces significant limitations. Patients may be unable to remain still for extended periods, may have contraindications to contrast agents, or facilities may have hardware constraints—-- often resulting in incomplete imaging sequences that compromise diagnostic accuracy and treatment planning. 
+
+\begin{figure}[t]
+    \centering
+\includegraphics[width=1\linewidth]{Figures/media2025_teaser.pdf}
+    \caption{
+    \textbf{Overview of our proposed work.} Baseline methods exhibit limitations in generating MR images with faithful anatomical representations. In contrast, our proposed BrainMRDiff framework integrates anatomical constraints—specifically WMT, CGM, LV, and tumor masks as control inputs—to produce MR images that accurately reflect anatomical structures.}
+    %\saum{would a layout like this be better for the teaser?} \pp{yes} \gs{yes- this looks good- need to add GT image}
+    
+    \label{fig:teaser}
+\end{figure}
+
+The advent of deep learning models, and in particular, generative models, has revolutionized this field. They have been explored as a means to synthesize missing or low-quality MRI sequences. For instance, Generative Adversarial Networks~\cite{goodfellow2020generative} have been proposed to generate high-quality, realistic volumetric sequences for brain imaging~\cite{alex2017generative,kwon2019generation,hu2021bidirectional}. Recently, diffusion models~\cite{ho2020denoising,rombach2022high}, have garnered increasing attention in the field~\cite{pinaya2022brain} due to their superior image generation quality and training stability. An important extension of diffusion models is the introduction of conditioning mechanisms, which allow image generation to be guided by specific input conditions, such as textual descriptions~\cite{saharia2022photorealistic,ruiz2023dreambooth}, pose information~\cite{tseng2023consistent}, or segmentation maps~\cite{zhang2023adding}. These conditional diffusion models have been explored for medical image generation, leveraging conditions such as segmentation masks~\cite{konz2024anatomically}, radiomics filters~\cite{bhattacharya2024radgazegen}, gaze patterns~\cite{bhattacharya2024gazediff}, and topological constraints~\cite{xu2024topocellgen}. While these conditioning strategies have significantly improved the fidelity of generated medical images, they often fail to explicitly account for anatomical structures during the generation process, limiting their applicability in real-world clinical settings. (see Figure~\ref{fig:teaser})
+%\saum{Refer to the teaser here (teaser can show poor anatomical results of baselines compared to ours).}
+
+In this work, we aim to address the critical challenge of ensuring the accuracy of anatomical regions when generating brain MRI sequences. Our key innovation lies in leveraging anatomical knowledge to guide the synthesis of brain MRI sequences in order to preserve critical structural features. Existing generative models, while effective at producing visually convincing images, often fail to maintain the intricate structural relationships between brain regions and tumors that are essential for clinical interpretation. In particular, brain tumors exhibit highly heterogeneous morphology, making their accurate synthesis especially difficult. Without explicit constraints, generative models tend to introduce distortions or unrealistic structures, reducing the reliability of synthesized MRI sequences for diagnosis and treatment planning. To address this, we propose leveraging anatomical priors to guide the generation process, ensuring that key brain structures and tumors maintain their natural topology throughout synthesis. %By incorporating anatomical guidance through multiple region-specific masks and enforcing topological consistency, particularly in heterogeneous tumor regions, 
+Through this, we can generate synthetic MRI sequences that not only look realistic but also retain the precise structural characteristics necessary for accurate diagnosis. This anatomy-aware approach represents a fundamental shift from purely appearance-based synthesis to structure-preserving generation that aligns with clinical requirements. 
+
+We propose BrainMRDiff, a topology-guided diffusion model designed to preserve the structural details of anatomical regions in synthesized MRI sequences. Our approach conditions the generation process on multiple anatomical masks, including White Matter Tracts (WMT), Cortical Gray Matter (CGM), Lateral Ventricles (LV), Brain Masks (BM), and tumor segmentation masks. Notably, no existing work has investigated the combined utilization of these anatomical structures as conditioning inputs for diffusion-based image synthesis. However, a key challenge remains--—the generated anatomical structures must maintain their topological consistency, particularly in tumor regions, where morphology varies significantly across patients. To tackle this variability, we introduce a topology-preserving loss function that enforces structural fidelity in tumor regions. 
+% To the best of our knowledge, we are the first to integrate topological constraints within diffusion models for brain MRI synthesis. 
+Our approach bridges a critical gap in medical image generation, ensuring that synthetic MRI scans not only appear realistic but also retain anatomical accuracy, making them more clinically applicable.
+
+To summarize, our contributions are as follows:
+%\textbf{Contributions} The primary contributions of this work are summarized as follows:
+\begin{itemize}
+    \item We introduce BrainMRDiff, a novel structure-aware and topology-preserving diffusion model that incorporates anatomical structures as conditioning inputs while ensuring the topological integrity of tumor structures.
+    \item We propose a Tumor-Structure Aggregation Module, which integrates multiple anatomical structures along with tumor morphology into a unified control mechanism. This aggregated representation serves as a conditional guidance input to the diffusion model, facilitating the generation of anatomically coherent brain MRI sequences.
+    \item To enforce topological consistency, we develop a Structure-Aware Topology Module, which computes the persistence diagram (PD) from the masked tumor region within the predicted noise of the diffusion model. The topological loss is then derived by minimizing the distance between the ground-truth and predicted PDs, ensuring structural fidelity in the generated tumor regions.
+\end{itemize}
+
+To the best of our knowledge, this is the first \textit{anatomy-aware and topology-guided diffusion model} designed for brain MRI generation. Our approach uniquely integrates multiple anatomical structures as conditioning inputs while explicitly preserving tumor topology through PD computations on the predicted noise within the diffusion model.
+
+\section{Method}
+Figure~\ref{fig:architecture} provides an overview of our proposed work, BrainMRDiff. Our goal is to generate anatomically-accurate brain MRI scans.
+%In this work, we propose to generate anatomically aware and topologically-guided brain MRI scans. 
+BrainMRDiff consists of two key components: Tumor+Structure Aggregation (TSA) and Topology-guided Anatomy Preservation (TGAP).
+%\pp{Saumya - I dont think this is technically correct. maybe Anatomy-aware topology?} \saum{Agreed. We can use `structure' and `topology' interchangeably but not together. Anatomy-aware Topology is good. We could also do Topology-guided Anatomy Preservation (TGAP) module.}. 
+The TSA module combines anatomical structures such as the Brain Mask (BM), White Matter Tract (WMT), Cortical Gray Matter (CGM), and Lateral Ventricles (LV) with tumor masks %such that these act as
+to provide conditional control to the diffusion model. These masks ensure spatial correctness and detail preservation of the anatomical structures in the generated image.
+%Given that these are complex anatomical regions and arranged densely in close proximity to each other, it becomes important to ensure the accuracy in the structural arrangement. 
+While these conditional controls significantly improve the generated image quality for BM, WMT, CGM, and LV, they are still not powerful enough to capture the heterogeneity of tumor regions. To capture irregular tumor patterns, we propose stronger constraints to guide the diffusion model. Specifically, we propose the TGAP module to enforce topological constraints. It does so by leveraging tools such as persistent homology~\cite{edelsbrunner2002topological,edelsbrunner2010computational} and diagrams from topological data analysis~\cite{carlsson2009topology}. Enforcing topological constraints ensures higher-fidelity tumor region generation.
+%... For this, the TGAP module ensures the topological correctness of the tumor structure by computing a distance between the persistent diagrams ground-truth and predicted structures.
+%\pp{Minak- you told me that this was only enformed on tumor. I am confused now. is it just tumor or all structures?}. 
+
+The rest of the section is organized as follows. We begin with a brief discussion of the preliminaries of diffusion models. Next, we present the TSA module in Section~\ref{sec:tsa} and the TGAP module in Section~\ref{sec:tgap}. Finally, we integrate these modules into an end-to-end training paradigm, as described in Section~\ref{sec:training}.
+
+%In the following subsections, we discuss in detail the different sub-components of the architecture.\\
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=1\linewidth]{Figures/media2025_structures.pdf}
+    \caption{\textbf{Tumor and Anatomy Structures.} The tumor mask and the different anatomical structures namely whole Brain Mask (BM), White Matter Tracts (WMT), Cortical Gray Matter (CGM), Lateral Ventricles (LV) are shown overlaid on top of a FLAIR scan. 
+    %\saum{increase text size inside figure}
+    }
+    \label{fig:structure}
+\end{figure}
+
+\noindent\textbf{Preliminaries.} %A diffusion model applies the concept of diffusion for image generation tasks~\cite{sohl2015deep}. 
+% Initially, Gaussian Noise is injected to the image and then the diffusion model learns to predict the image from the noise. The noise N is added at different timesteps, and this process is known as the forward process. This noise is then fed to a UNet architecture which denoises xxx to predict the image xxx and this process is known as the reverse process. 
+%Diffusion probabilistic models~\cite{ho2020denoising}, often referred to as 
+Diffusion models~\cite{ho2020denoising} are generative models that are parameterized forms of Markov chains trained using variational inference. Consider an input distribution $\textbf{x}\sim q(\textbf{x}_0)$. If $T$ is the number of total time steps, the forward process $q(\textbf{x}_{1:T}|\textbf{x}_0)$ is defined as adding Gaussian noise to \textbf{x} using to a variance schedule $\beta_t\in\{\beta_0, \beta_1, ..., \beta_T\}$: %, where $T$ is the number of total time steps.  
+% ...
+\begin{equation}
+    \begin{aligned}
+        q(\textbf{x}_{1:T}|\textbf{x}_0) := \prod_{t=1}^T q(\textbf{x}_t|\textbf{x}_{t-1}); \\
+        q(\textbf{x}_t|\textbf{x}_{t-1}) := \mathcal{N}(\textbf{x}_t; \sqrt{1-\beta_t}\textbf{x}_{t-1}, \beta \textbf{I})
+    \end{aligned}
+\end{equation}
+For the reverse process, $\textbf{x}_{t-1}$ is recovered from $\textbf{x}_t$ by learning $p_\theta$ which aims to approximate the posterior distribution $q(\textbf{x}_{t-1}|\textbf{x}_t, \textbf{x}_0)$:
+\begin{equation}
+    p_\theta(\textbf{x}_{0:T}):=p(\textbf{x}_T)\prod_{t=1}^T(\textbf{x}_{t-1}|\textbf{x}_t).
+\end{equation}
+The training is done using variational lower bound (ELBO), shown as,
+\begin{equation}
+    \begin{aligned}
+        \mathbb{E}[-\log p_\theta(\textbf{x}_0)]\leq\mathbb{E}_q\left[-\frac{p_\theta(\textbf{x}_{0:T})}{q(\textbf{x}_{1:T}|\textbf{x}_0)}\right] \\
+        =\mathbb{E}_q\left[-\log p(\textbf{x}_T)-\sum_{t\geq 1}\log\frac{p_\theta(.)}{q(.)}\right] := \mathcal{L}
+    \end{aligned}
+\end{equation}
+where $\mathcal{L}$ is the loss function. This loss function can be further simplified as 
+\begin{equation}
+\label{simple}
+    \mathcal{L}_\mathcal{D}(\theta) := \mathbb{E}_{t,\textbf{x}_0,\epsilon}\left[||\epsilon-\epsilon_\theta(\sqrt{\alpha_t}\textbf{x}_0+\sqrt{1-\alpha_t}\epsilon,t)||^2\right]
+\end{equation}
+Now, when we add conditioning $c$ to this, the modified loss function can be written as
+\begin{equation}
+\label{controlnet}
+        \mathcal{L}_{CN}(\theta) := \mathbb{E}_{\textbf{x}_0,t,c,\epsilon}\left[||\epsilon-\epsilon_\theta(\textbf{x}_t,t,c)||^2\right]
+\end{equation}
+\begin{figure}[t]
+    \centering
+\includegraphics[width=1\linewidth]{Figures/media2025_tsa.pdf}
+\caption{\textbf{Tumor+Structure Aggregation (TSA) module.} The brain structure masks—WMT, CGM, LV, and BM—are fused with the tumor mask to create a unified representation, which serves as a conditional control for the diffusion model.}.
+%\saum{the S0 S1 S2 S3 is too small to see. Maybe stack the S images vertically so that you have space to increase font size of S0-S3} \saum{increase font size of input layer and embedding layer texts}
+\label{fig:tsa}
+\end{figure}
+\subsection{Tumor+Structure Aggregation} 
+\label{sec:tsa}
+%\pp{Structure-aware topology - dont think this is the right terminology} 
+The purpose of the TSA module is to combine the brain anatomy with the tumor structure into a unified representation suitable for conditional control. The tumor masks are represented as $\mathcal{T}\in\mathbb{R}^{H \times W \times 1}$. The WMT, CGM, LV and BM are collectively represented as $\mathcal{S}\in\mathbb{R}^{H \times W \times 4}$. The channel dimension is $4$ as there are four anatomical masks, with each contributing $1$ channel. The fusion of $\mathcal{T}$ and $\mathcal{S}$ is denoted as $c_{(\mathcal{T}\otimes\mathcal{S})}$. This control $c_{(\mathcal{T}\otimes\mathcal{S})}$ is used for conditioning a diffusion model which is trained in a ControlNet-like \cite{zhang2023adding} manner.
+
+\noindent\textbf{Brain anatomy.} In addition to the tumor, we use several other anatomically important structures namely White Matter Tracts (WMT), Cortical gray Matter (CGM), Lateral Ventricles (LV), and Brain Masks (BM). The detailed explanation about the generation of the structures are discussed in Section~\ref{implementation}. In Figure~\ref{fig:structure}, we show examples of the different structures. More examples are shown in Supplementary (Figure \ref{fig:esupp2}).
+%\saum{mention supp section number}. \saum{this paragraph seems like a repeat of the prev one.}
+
+\noindent\textbf{Fusion.} In Figure~\ref{fig:architecture}, we provide a brief overview of the TSA module. The different anatomies $\mathcal{T}$ and $\mathcal{S}$ are aggregated and fed as a control to the U-Net. The \textcolor{red}{$\oplus$} operator aggregates $\mathcal{S}$ across the channel dimension, and this is then fused with the $\mathcal{T}$ using the \textcolor{red}{$\otimes$} operator. Here, $\oplus$ and $\otimes$ denote element-wise sum and product respectively.
+%\saum{do you wanna mention $\oplus$ and $\otimes$ denote element-wise sum and product respectively?} 
+In Figure~\ref{fig:tsa}, we show the inner workings of the TSA module. %the detailed structural components of the TSA module. 
+A channel fusion module aggregates the different structures $\mathcal{S}_i\in\mathbb{R}^{H{\times}W{\times}1}$ into one unified feature representation $\mathcal{S}$. Both $\mathcal{T}$ and $\mathcal{S}$ are fed to a 2D convolution layer, $Conv2D$, to generate the input feature representations $z^{in}_\mathcal{T}$ and $z^{in}_\mathcal{S}$. These representations are then concatenated to a fused representation $z^{in}$. This is a weighted fusion where $z^{in} = \lambda_1 \cdot z_\mathcal{T}^{in}+\lambda_2 \cdot z_\mathcal{S}^{in}$ where $\lambda_1>>\lambda_2$. This is then fed to a input layer to generate $\hat{z}=SiLU(Conv2D(z^{in}))$. This is further encoded using the embedding layer to generate $\hat{z}_{i+1}=\sum^{N_C}_i SiLU(Conv2D(\hat{z_i}))$, where SiLU denotes the Sigmoid Linear Unit activation function. Then, a $ZeroConv$ layer, $\mathcal{C}_0,$ is applied to the output embedding to generate the final control embedding:
+
+\begin{equation}
+\label{control}
+c_{(\mathcal{T}\otimes\mathcal{S})}:=\mathcal{C}_0(\hat{z}_{N_C})
+\end{equation}
+
+Here, $\hat{z}_{N_C}$ is the feature of the last layer of the embedding layer. 
+%\saum{you should provide one sentence each about why you performed each operation. just to give intuition to the reader of why these steps are needed}
+\begin{figure}[t]
+    \centering
+\includegraphics[width=1\linewidth]{Figures/media2025_tgap.pdf}
+\caption{\textbf{Tumor-Guided Anatomy Preserving (TGAP) module.} Predicted noise from the diffusion model is first deblurred, followed by masking of the tumor region. The PD is then computed from the mask, followed by loss calculation}. 
+%\saum{use some english text in figure like Persistence Diagram D, etc (if you have time/space) \saum{loss arrow can be red like fig2}}
+    \label{fig:tgap}
+\end{figure}
+\subsection{Topology-guided Anatomy Preservation}
+\label{sec:tgap}
+In this subsection, we describe the Topology-guided Anatomy Preservation (TGAP) module which aims to maintain the spatial consistency and heterogeneity
+%\saum{is it more than just spatial correctness? Heterogeneity / irregular details, too?} 
+of the tumor structure in the generated image. The condition $c_{(\mathcal{T}\otimes\mathcal{S})}$ from  Equation~\ref{control} is used to control the diffusion model. During training, the denoising model predicts the noise $\epsilon_\theta(\textbf{x}_t,t,c)$. Here, we can substitute $c$ with $c_{(\mathcal{T}\otimes\mathcal{S})}$ and the representation becomes $\epsilon_\theta(\textbf{x}_t,t,c_{(\mathcal{T}\otimes\mathcal{S})})$. 
+
+To the predicted noise $\epsilon_\theta(\textbf{x}_t,t,c_{(\mathcal{T}\otimes\mathcal{S})})$, we first apply a deblurring kernel $\mathcal{K}(.)$ to obtain meaningful signal from the noise.
+%\saumtext{continue this sentence....why is the deblurring kernel applied? To get some meaningful signal from the noise?}. 
+We use $\mathcal{I}_\theta\in\mathbb{R}^{H\times W}$ to denote this deblurred predicton.
+%From now on the deblurred noise is represented as $\mathcal{I}_\theta\in\mathbb{R}^{H\times W}$. 
+%\saumtext{We further constrain $\mathcal{I}_\theta$ to focus only on the tumor region by multiplying \saum{is multiplying and cropping operation different?} it with the tumor mask.}
+We further constrain $\mathcal{I}_\theta$ to focus only on the tumor region by multiplying it with the tumor mask.
+%Now from this modified representation, the tumor masked region is cropped resulting 
+This results in the cropped image $\hat{\mathcal{I}}_\theta:=\mathcal{I}_\theta\hat{\times}\mathcal{T}$, where $\hat{\mathcal{I}}_\theta\in\mathcal{R}^{H\times W}$ and $\hat{\times}$ is the cropping operator. The same operations are performed on the initial noise $\epsilon$ to obtain the representation $\hat{\mathcal{I}}$. Then, we compute persistence diagram $\mathbb{D}$ of both the images, $\mathcal{D}(\hat{\mathcal{I}}_\theta)$ and $\mathcal{D}(\hat{\mathcal{I}})$, represented as $\mathbb{D}(\mathcal{D}(\hat{\mathcal{I}}_\theta))$ and $\mathbb{D}(\mathcal{D}(\hat{\mathcal{I}}))$ respectively. Here, $\mathcal{D}(.)$ is the distance transform applied to the images. The distance transform is derived by applying soft-thresholding to the continuous pixel distribution in the tumor region, distinguishing it from the background.
+%\saum{Question: Usually distance transform is applied on binary images, but you seem to apply it on continuous images I. I am not sure what distance transform is supposed to denote here?} 
+Similar to previous topology loss calculations~\cite{hu2019topology}, we apply a Wasserstein distance~\cite{panaretos2019statistical} between the two diagrams. 
+
+\textbf{Definition.} Given two diagrams $\mathbb{D}(P)$ and $\mathbb{D}(Q)$, the
+$r$-th Wasserstein distance is defined as follows:
+\begin{equation}
+    \mathcal{W}\left(\mathbb{D}(P),\mathbb{D}(Q)\right)=\left(inf_{\gamma\in\tau}\sum_{x\in\mathbb{D}(P)}||x-\gamma(x)||^r\right)^\frac{1}{r}
+\end{equation}
+The motivation behind this loss is to guide the reverse process in a way that ensures each denoising step progressively recovers tumor details. Without this guidance, the MSE loss alone lacks the capacity to effectively restore fine details.
+%\saum{need to add some sentences on the motivation behind this loss...guiding the reverse process in this manner ensures that each denoising step recovers tumor details in an iterative fashion ...something like that....and that without this guidance, the MSE loss alone is not powerful enough to recover details}
+Here, $\tau$ represents all bijections from $\mathbb{D}(P)$ to $\mathbb{D}(Q)$.
+\begin{table*}[t]
+\small
+\centering
+\scalebox{0.7}{
+\begin{tabular}{ccccccccccccc}
+\hline
+& \multicolumn{4}{c}{\textbf{PSNR($\uparrow$)}} & \multicolumn{4}{c}{\textbf{SSIM($\uparrow$)}} & \multicolumn{4}{c}{\textbf{MMD($\downarrow$)}}\\
+\hline
+& FLAIR & T1 & T1CE & T2 & FLAIR & T1 & T1CE & T2 & FLAIR & T1 & T1CE & T2 \\
+\hline
+\hline
+ALDM~\cite{kim2024adaptive} & 19.63 & \underline{22.97} & 17.78 & 17.82 & 0.0737 & 0.0989 & 0.0717 & 0.0646 & 6.1e+05   &   3.6e+06   &   2.3e+06   &   3.7e+05\\
+SynDiff~\cite{ozbey2023unsupervised} & 17.81 &
+14.80 &
+15.32 &
+\underline{24.70} & 0.7759 & 0.7442 & 0.7321 & 0.8989 & 0.5062 & 2.9288 & 2.4827 & 0.0122\\
+% DDPM-AD & -\\
+\hline
+% \multirow{11}{*}{\rotatebox{90}{BRATS-AG}} & 
+SPADE\cite{park2019semantic} & \underline{22.84} &
+\underline{22.74} &
+\textbf{22.70} &
+22.71 & 0.1487 & 0.1852 & 0.2608 & 0.1131 & 2.0155 & 1.7417 & \textbf{2.0960} & 1.5210\\
+% VQ-GAN \\
+% VQ-VAE\cite{van2017neural} \\
+DDPM\cite{ho2020denoising} & 16.44 &
+17.37 &
+17.95 &
+16.72 & 0.1025 & 0.1196 & 0.1495 & 0.1006 & 8.9395 & 2.7057 & 6.2372 & 9.0479\\
+LDM\cite{rombach2022high} & 19.20 &
+19.68 &
+22.11 &
+20.56 & 0.0474 & 0.0530 & 0.0831 & 0.0775 & 6.7483 & 18.7172 & 4.3754 & 4.4354\\
+% \cline{2-14}
+\hline
+Brain & 20.82 &
+21.82 &
+18.86 &
+21.50 & \underline{0.3036} & \underline{0.3505} & \underline{0.2743} & \underline{0.2893} & 1.8011 & 1.2308 & 6.2626 & 0.9685\\
+Tumor & 21.51 &
+20.00 &
+19.31 &
+21.54 & 0.2733 & 0.2769 & 0.2428 & 0.2807 & 1.0283 & \underline{1.1183} & 5.0314 & 0.6332\\
+WMT & 21.35 &
+22.40 &
+19.06 &
+23.33 & 0.1694 & 0.2257 & 0.1753 & 0.1566 & \underline{0.4842} & 1.5697 & 3.5701 & \underline{0.5285}\\
+CGM & 21.24 &
+21.89 &
+19.90 &
+22.16 & 0.1670 & 0.2197 & 0.1680 & 0.1539 & 0.4881 & 1.7301 & 3.5384 & 0.5498\\
+LV & 18.95 &
+17.57 &
+19.04 &
+20.38 & 0.1763 & 0.2123 & 0.1781 & 0.1459 & \textbf{0.4135} & 1.7137 & \underline{3.1101} & 0.5924\\
+Combined & 22.51 &
+21.93 &
+19.49 &
+22.05 & 0.3240 & 0.3449 & 0.3108 & 0.3966 & 2.0020 & 1.5488 & 5.3794 & 0.1062\\
+% \cline{2-14}
+\hline
+% 65.40 & 65.36 & 62.06 & 66.73 & 0.3554 & 0.4396 & 0.3228 & 0.3860 & 1.3251 & 1.0008 & 4.8089 & 0.3976\\
+% Ours & \textbf{65.40} & \textbf{65.36} & \underline{62.06} & \textbf{66.73} & \textbf{0.3554} & \textbf{0.4396} & \textbf{0.3228} & \textbf{0.3860} & 1.3251 & \textbf{1.0008} & 4.8089 & \textbf{0.3976}\\
+Ours & \textbf{23.35} &
+\textbf{23.28} &
+\underline{19.98} &
+\textbf{24.71} & \textbf{0.3554} & \textbf{0.4396} & \textbf{0.3228} & \textbf{0.3860} & 1.3251 & \textbf{1.0008} & 4.8089 & \textbf{0.3976}\\
+% & \textbf{65.40} & \textbf{65.36} & \textbf{62.07} & \textbf{66.73} & \textbf{0.3554} & \textbf{0.4396} & \textbf{0.3228} & \textbf{0.3860} & 1.3251 & \textbf{1.0008} & 4.8089 & \textbf{0.3976}\\
+\hline
+% \multirow{11}{*}{\rotatebox{90}{BRATS-Met}} & SPADE \\
+% &VQ-GAN \\
+% &VQ-VAE \\
+% &DDPM \\%& 57.91 & 59.09 & 59.60 & 58.15 & 0.1025 & 0.1196 & 0.1495 & 0.1006 & 8.9395 & 2.7057 & 6.2372 & 9.0479\\
+% &LDM \\%& 57.62 & 55.32 & 59.83 & 60.05 & 0.0474 & 0.0530 & 0.0831 & 0.0775 & 6.7483 & 18.7172 & 4.3754 & 4.4354\\
+% \cline{2-14}
+% &Brain \\%& 62.91 & 63.91 & 60.95 & 63.57 & 0.3036 & 0.3505 & 0.2743 & 0.2893 & 1.8011 & 1.2308 & 6.2626 & 0.9685\\
+% &Tumor \\%& 62.82 & 61.12 & 60.87 & 63.03 & 0.2733 & 0.2769 & 0.2428 & 0.2807 & 1.0283 & 1.1183 & 5.0314 & 0.6332\\
+% % Brain+Tumor & 64.57 & 64.02 & 61.58 & 64.09 & 0.2973 & 0.3817 & 0.2813 & 0.2710 & 1.6659 & 1.4238 & 5.6044 & 1.0100\\
+% &WMT & \\%63.26 & 64.04 & 60.88 & 65.10 & 0.3095 & 0.4005 & 0.3150 & 0.3323 & 1.4727 & 1.1755 & 6.2787 & 0.6446\\
+% &CGM \\%& 62.14 & 61.55 & 60.57 & 63.22 & 0.2361 & 0.2969 & 0.2882 & 0.2938 & 0.8969 & 2.0878 & 6.2469 & 0.6359\\
+% &LV \\%& 60.95 & 59.51 & 61.00 & 62.38 & 0.2329 & 0.1977 & 0.2330 & 0.2030 & 2.3818 & 3.6773 & 3.7216 & 1.0556\\
+% \cline{2-14}
+% &Ours \\
+% % Ours & \textbf{63.32} & 63.91 & 60.56 & \textbf{66.16} & \textbf{0.3639} & 0.3977 & 0.3133 & \textbf{0.4319} & 3.0885 & 2.1963 &7.6704 & \textbf{0.1486}\\
+% \hline
+\end{tabular}
+}
+\caption{\textbf{Image Quality Assessment on BraTS-AG dataset}: We report PSNR, SSIM and MMD metrics for different GAN and diffusion based baselines and compare with our BrainMRDiff method. Best results in \textbf{bold} and second best in \underline{underline}.\label{tab1} %\saum{ICCV template is to have table captions below the table}
+}
+\end{table*}
+
+\begin{table*}
+\small
+\centering
+\scalebox{0.85}{
+\begin{tabular}{ccccccccccc}
+\hline
+ & \multicolumn{3}{c}{\textbf{PSNR($\uparrow$)}} & \multicolumn{3}{c}{\textbf{SSIM($\uparrow$)}} & \multicolumn{3}{c}{\textbf{MMD($\downarrow$)}}\\
+\hline
+& T1C & T1N & T2F & T1C & T1N & T2F & T1C & T1N & T2F\\
+\hline
+\hline
+% ALDM & - \\
+% SynDiff & -\\
+% DDPM-AD & -\\
+% \hline
+% \multirow{11}{*}{\rotatebox{90}{BRATS-Met}} & 
+SPADE & \underline{20.37} &
+\textbf{22.58} &
+\textbf{22.93} & 0.1568 & 0.1512 & \underline{0.1639} & \underline{4.1250} & \underline{1.4909} & \underline{1.1038}\\
+% VQ-GAN \\
+% VQ-VAE \\
+
+DDPM & 17.42 &
+19.31 &
+18.16 & 0.1056 & 0.1245 & 0.1019 & 8.1038 & 1.5968 & 5.0377\\
+LDM & 19.99 &
+15.68 &
+17.04 &
+0.0682 &
+0.0353 &
+0.0504 &
+11.5967 &
+17.4827 &
+12.1118 \\
+\hline
+Brain & 17.19 &
+19.12 &
+17.97 & 0.1590 & 0.1585 & 0.1248 & 7.3282 & 2.1151 & 4.2226\\
+Tumor & 17.39 &
+19.08 &
+18.00 & 0.1648 & 0.1553 & 0.1207 & 6.9952 & 2.3973 & 4.3585\\
+WMT & 17.21 &
+19.00 &
+18.06 & 0.1596 & 0.1581 & 0.1248 & 7.1652 & 2.1548 & 4.1261\\
+CGM & 17.40 &
+19.00 &
+17.96 & 0.1628 & \underline{0.1588} & 0.1236 & 6.8161 & 2.3123 & 4.2388\\
+LV & 17.44 &
+19.05 &
+17.93 & \underline{0.1665} & 0.1579 & 0.1235 & 6.7353 & 2.2444 & 4.3641\\
+% Combined & -\\
+\hline
+% 62.14 & 63.80 & 64.35 & 0.2040 & 0.2072 & 0.1837 & 2.9376 & 0.2307 & 1.0702\\
+Ours & \textbf{20.56} &
+\underline{22.16} &
+\underline{22.67} & \textbf{0.2040} & \textbf{0.2072} & \textbf{0.1837} & \textbf{2.9376} & \textbf{0.2307} & \textbf{1.0702}\\
+\hline
+\end{tabular}
+}
+\caption{\textbf{Image Quality Assessment on BraTS-Met dataset}}\label{tab2}
+\end{table*}
+
+\subsection{End-to-end Training}
+\label{sec:training}
+We first train a diffusion model with different sequences using~\ref{simple}. We then freeze the parameters of this trained diffusion model and condition it with the control from the TSA module as represented in~\ref{control}. Further, we use the loss function from~\ref{controlnet}. This is the TSA loss function $\mathcal{L}_\text{TSA}$ and can be represented as 
+\begin{equation}
+\label{label_tsa}
+    \mathcal{L}_\text{TSA} := \mathbb{E}_{\textbf{x}_0,t,c_{(\mathcal{T}\otimes\mathcal{S})},\epsilon}\left[||\epsilon-\epsilon_\theta(\textbf{x}_t,t,c_{(\mathcal{T}\otimes\mathcal{S})})||^2\right]
+\end{equation}
+We then calculate the Mean Squared Error (MSE) loss between the initial noise $\epsilon$ and the predicted noise $\epsilon_\theta$, shown as $\mathcal{L}_\text{MSE}=\frac{1}{n}\sum_i^n\left(\mathcal{I}_\theta-\mathcal{I}\right)^2$. And the loss function of the TGAP module, $\mathcal{L}_\text{TGAP}$ can be represented as 
+\begin{equation}
+\label{label_tgap}
+    \mathcal{L}_\text{TGAP} = \mathcal{W}\left(\mathbb{D}(P), \mathbb{D}(Q)\right)
+\end{equation}
+Hence, the combined final loss function, $\mathcal{L}_\text{final}$, is a combination of the MSE and TGAP loss functions. From~\ref{label_tsa} and~\ref{label_tgap}, $\mathcal{L}_\text{final}$ can be represented as $\mathcal{L}_\text{final}=\mathcal{L}_\text{MSE}+\lambda\mathcal{L}_\text{TGAP}$. Here, $\lambda$ is the weighting parameter.
+%\subsection{Inference}
+
+
+
+% \begin{table*}
+%   \centering
+%   \begin{tabular}{@{}lc@{}}
+%     \toprule
+%     Method & Frobnability \\
+%     \midrule
+%     Theirs & Frumpy \\
+%     Yours & Frobbly \\
+%     Ours & Makes one's heart Frob\\
+%     \bottomrule
+%   \end{tabular}
+%   \caption{Results.   Ours is better.}
+%   \label{tab:example}
+% \end{table*}
+
+
+
+
+
+\begin{table}
+\small
+\centering
+\begin{tabular}{lll}
+\hline
+DSC ($\uparrow$) & Brain & Tumor\\
+\hline
+\hline
+DDPM & \underline{0.6411} & 0.0727\\
+ControlNet & \textbf{0.6412} & \underline{0.5689}\\
+\hline
+Ours & \textbf{0.6412} & \textbf{0.5736}\\
+\hline
+\end{tabular}
+\caption{\textbf{Segmentation results.} We report DSC score for BM and tumor segmentation for BrainMRDiff and compare with baselines such as DDPM and ControlNet. Best results in \textbf{bold} and second best in \underline{underline}.}\label{tab_segmentation}
+\end{table}
+
+\section{Experiments}
+\label{results}
+\subsection{Datasets and Implementations}
+\label{datasets}
+\label{implementation}
+%For experimentation, we use the 
+We validate our method on the Brain Tumor Segmentation-2021 (BraTS-2021)~\cite{baid2021rsna} and the Brain Tumor Segmentation - Metastasis (BraTS-Met)\cite{moawad2024brain} datasets. The BraTS-AG dataset comprises of patients with adult glioma (glioblastoma and astrocytoma) segmentation on pre-treatment MRI. We partition the dataset into training (1022), validation (113), and testing (116) subsets, ensuring that MGMT and OS status are available for all cases in the test set. For this dataset, we utilize all four MRI sequences—FLAIR, T1, T1CE, and T2—for experimentation. The BraTS-Met dataset focuses on brain metastasis segmentation on pre-treatment MRI. For this dataset, we conduct experiments using T1C, T1N, and T2F sequences. The training, validation and testing set contains 398, 98 and 142 patients respectively.
+%Similarly, this dataset is also divided into training, validation and testing sets. 
+%For MGMT prediction, we use a MLP classifier layer. For survival status we use ...
+%\subsection{Implementation}
+
+For both datasets, we standardize the image spacing to $[1.5, 1.5, 1.0]$ and resize the slices to $(128\times128)$ pixels. The architectures are implemented using PyTorch~\cite{paszke2019pytorch} and MONAI Generative~\cite{cardoso2022monai,pinaya2023generative}. Anatomical structures of the brain are generated using SynthSeg~\cite{billot2023synthseg}, while tumor masks are created by merging the nested tumor regions (WT, TC, ET) into a  unified mask. Tumor segmentation for the generated images is performed using a trained nnU-Net. Model training is conducted with the Adam optimizer, employing a lr of $2.5e-5$ and a batch size of 2 (all experiments on a Quadro RTX 8000 GPU with 48 GB of memory).
+%\subsection{Evaluation Metrics} For the image quality assessment (IQA), we use Peak Signal-to-Noise Ratio (PSNR)~\cite{}, Structural Similarity Index Measure (SSIM)~\cite{} and Maximum Mean Discrepancy (MMD)~\cite{}. For segmentation, we use Dice Similarity Coefficient (DSC), Average Surface Distance (ASD) and Jaccard Coefficient (JC). For MGMT classification, we report Accuracy, Area-Under-Curve (AUC) score, F1-score, Precision and Recall. For survival analysis, we report Concordance-index (c-index).
+\subsection{Quantitative Analysis}
+In this subsection, we present the quantitative evaluation of our proposed methods. Our experimental framework encompasses two primary tasks: Image Quality Assessment (IQA) and Segmentation. Additionally, we provide ablation studies to analyze the contributions of various components within our methodology. In our experimental setup, anatomy masks obtained from SynthSeg are used as input to generate MR sequences. For IQA experiments, we compute image quality metrics for both generated and real images. In segmentation experiments, BM and tumor masks are extracted and compared with their real counterparts. The experimental setup remains consistent across both datasets. DDPM and LDM use noise as input, while SPADE and ControlNet (Brain) use BM. Other ControlNet models take tumor, WMT, CGM, or LV as inputs to generate MR sequences.\\
+\textbf{Image Quality Assessment.} For both the datasets, we benchmark our method against standard generative models, including the GAN-based SPADE~\cite{park2019semantic}, diffusion-based DDPM~\cite{ho2020denoising}, and LDM~\cite{rombach2022high}. Further, we compare our approach with ControlNet~\cite{zhang2023adding}, which is trained with different anatomical structures as control mechanisms. Table~\ref{tab1} presents the IQA results for the BraTS-AG dataset. Our method, BrainMRDiff, demonstrates superior performance over all baselines across all sequences in terms of SSIM scores (p$<$0.05). Additionally, it outperforms baselines in three out of four sequences for the PSNR score and in two out of four sequences for the MMD score. Specifically, BrainMRDiff achieves a combined PSNR score of 22.83±1.74, surpassing SPADE, which records a combined PSNR score of 22.75±0.05. The combined score is the mean±std. across all the different sequences. Moreover, BrainMRDiff attains a combined SSIM score of 0.37±0.05, with the second-best baseline being ControlNet trained with BM as control, yielding a combined SSIM score of 0.30±0.03. However, for the MMD score, BrainMRDiff attains a combined value of 1.88±1.72, whereas ControlNet trained with LV achieves a superior score of 1.46±1.08. Notably, ControlNets trained on individual anatomical structures (WMT, CGM, and LV) outperform BrainMRDiff in terms of the MMD metric. Table~\ref{tab2} reports the IQA results for the BraTS-Met dataset. BrainMRDiff outperforms all baseline models across all sequences for SSIM and MMD scores and outperforms in two out of three sequences for the PSNR score. Furthermore, it achieves the highest combined performance across all metrics. \mb{Specifically, BrainMRDiff attains a PSNR score of 20.56 for the FLAIR sequence, exceeding SPADE, which records a PSNR value of 20.37. SPADE performs better for the other sequences}. For the SSIM metric, BrainMRDiff achieves a combined score of 0.20±0.01, with the second-best baseline being ControlNet trained with LV, which obtains 0.15±0.02. Regarding the MMD metric, BrainMRDiff achieves a score of 1.41±1.13, outperforming SPADE, which records a score of 2.24±1.34. These findings demonstrate the efficacy of BrainMRDiff in enhancing image quality across multiple evaluation metrics across datasets. \mb{We additionally perform a topological evaluation by computing the Betti-2 ($\beta_2$) scores between the ground truth segmentation masks from the available sequences and the predicted tumor masks from the generated missing sequences. As shown in Table~\ref{tab:topology}, we report $\beta_2$ scores on the BraTS-AG dataset to quantify topological fidelity. Our method yields a $\beta_2$ value that is closest to the ground truth (GT), suggesting superior preservation of topological structure compared to existing approaches.}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lcccc}
+\hline
+\textbf{Method} & \textbf{GT} & \textbf{Ours} & \textbf{ControlNet} & \textbf{DDPM} \\
+\hline
+$\beta_2$ Score & 1.31 & \textbf{2.19} & 2.59 & 2.65 \\
+\hline
+\end{tabular}
+\caption{\mb{Betti-2 ($\beta_2$) scores on FLAIR images from the BraTS-AG dataset. Lower values indicate better topological similarity to ground truth (GT).}}
+\label{tab:topology}
+\end{table}
+
+
+\begin{table}[t]
+\small
+\centering
+\begin{tabular}{cccccc}
+\hline
+- &  \multicolumn{4}{c}{\textbf{SSIM}($\uparrow$)} & \textbf{DSC}($\uparrow$)\\
+\hline
+- & FLAIR & T1 & T1CE & T2 & Tumor\\
+\hline
+\hline
+TSA & \underline{0.3377} & \underline{0.4281} & 0.2552 & \underline{0.3123} & \underline{0.5668}\\
+TGAP & 0.3375 & 0.4212 & \underline{0.2777} & 0.2855 & 0.2462\\
+\hline
+Ours & \textbf{0.3554} & \textbf{0.4396} & \textbf{0.3228} & \textbf{0.3860} & \textbf{0.5736}\\
+\hline
+\end{tabular}
+\caption{\textbf{Ablation results.} We show the results for different component of BrainMRDiff namely TSA and TGAP for IQA and BM segmentation tasks. We report SSIM score for IQA and DSC score for segmentation. Best results in \textbf{bold} and second best in \underline{underline}.}\label{tab_ablation}
+\end{table}
+
+\begin{figure}
+    \centering
+\includegraphics[width=1\linewidth]{Figures/media2025_qualitative1.pdf}
+    \caption{\textbf{Comparison with baselines.} A generated image from BrainMRDiff is compared with those from methods like DDPM and ControlNet. BrainMRDiff achieves superior anatomical consistency, maintaining both brain structures and tumor topology with high fidelity, closely resembling the real MRI scan. }
+    %\pp{Moinak- can you get gagan's interpretation on these to demonstrate why yours is best?}} \gs{updated the caption}
+    \label{fig:qualitative1}
+\end{figure}
+
+\noindent\textbf{Segmentations.} For segmentation, we compare our results against DDPM and ControlNet for both brain mask (BM) and tumor segmentation tasks. In this evaluation, ControlNet is trained separately on BM and tumor segmentations. The BMs for the generated images are obtained by thresholding pixel values above a predefined threshold, while the tumor segmentations for the generated images are derived from a pre-trained nnU-Net (implementation details provided in~\ref{implementation}). The segmentation results are summarized in Table~\ref{tab_segmentation}, where we report the combined Dice Similarity Coefficient (DSC) score across all sequences. Our findings indicate that BrainMRDiff outperforms DDPM (0.6411) in BM segmentation while achieving comparable performance to ControlNet (0.6412). This result suggests that for a single, large anatomical structure (in terms of pixel or voxel count), ControlNet is sufficient for generating accurate segmentation masks. However, when evaluating tumor segmentation, BrainMRDiff demonstrates superior performance over both baselines. Specifically, BrainMRDiff achieves a DSC score of 0.5736, surpassing ControlNet trained on tumor masks (0.5689) and significantly outperforming DDPM, which exhibits a considerably lower DSC score of 0.0727.\\
+These results highlight the robustness of BrainMRDiff in handling complex segmentation tasks, particularly in scenarios involving smaller and more heterogeneous anatomical structures, such as tumors.\\
+\begin{figure}[t]
+    \centering
+\includegraphics[width=.9\linewidth]{Figures/media2025_qualitative2.pdf}
+    \caption{
+    %\textbf{Additional Results.} We show an example of the generated sequence of our method along with the real images and the different tumor and anatomy segmentation masks.}
+    Row 1: Tumor and Structure masks, Row 2: Generated multi-parametric MRI, Row 3: Ground Truth MRI.}
+    \label{fig:qualitative2}
+\end{figure}
+\begin{table*}[t]
+\small
+\centering
+\scalebox{1}{
+\begin{tabular}{cccccc}
+\hline
+- & Bal. Ac. ($\uparrow$) & F1 ($\uparrow$) & Precision ($\uparrow$) & Recall ($\uparrow$) & c-index ($\uparrow$)\\
+\hline
+\hline
+Original & \textit{65.75±3.35} & \textit{65.26±3.91} & \textit{67.15±3.12} & \textit{65.68±3.45} & \textit{0.65±0.02}\\
+DDPM & \underline{53.23±3.83} & \underline{53.47±4.42} & \underline{54.00±4.03} & \underline{53.67±4.47} & 0.54±0.05\\
+ControlNet & 49.82±11.89 & 47.64±11.19 & 51.21±13.18 & 48.58±11.20 & \underline{0.57±0.03}\\
+\hline
+Ours & \textbf{65.08±5.88} & \textbf{65.20±5.51} & \textbf{66.73±6.72} & \textbf{65.68±5.65} & \textbf{0.67±0.03}\\
+\hline
+\end{tabular}
+}
+\caption{\textbf{Clinical applications.} We show results for MGMT classification and survival analysis. We report Balanced Accuracy, F1-score, Precision and Recall for MGMT classification and c-index for survival analysis. Best results in \textbf{bold}, second best in \underline{underline} and the results for the original images in italics.}\label{tab_ca}
+\end{table*}
+\noindent\textbf{Ablations.} For the ablation experiments, we present the results of the two primary components of our proposed method, TSA and TGAP, in Table~\ref{tab_ablation}. We evaluate their performance on two distinct tasks: IQA and tumor segmentation. Our findings indicate that the combined approach, integrating both TSA and TGAP, delivers superior performance compared to the individual components in both tasks.
+%in the IQA task. 
+%Similarly, for tumor segmentation, the combined approach outperforms both the TSA and TGAP modules. 
+%Specifically, the combined method achieves an SSIM score of 0.3760±0.0430, while the TSA module alone attains 0.3333±0.0623, and the TGAP module alone achieves 0.3305±0.0572. For the tumor segmentation task, BrainMRDiff attains a DSC of 0.5736, whereas the TSA module achieves 0.5668, and the TGAP module achieves 0.2462. 
+Notably, the TSA module outperforms the TGAP module in both tasks. However, the combination of TSA and TGAP further enhances performance.
+% For IQA, we report the Structural Similarity Index Measure (SSIM) scores, while for BM segmentation, we provide the Dice Similarity Coefficient (DSC) scores. 
+%However, for the BM segmentation task, the combined approach performs comparably to the TGAP module alone.
+%For the BM segmentation task, BrainMRDiff with the TGAP module attains a DSC of 0.6412 for FLAIR and T1 sequences and 0.6411 for T1CE and T2 sequences. In contrast, the TSA module achieves a DSC score of 0.6411 across all four sequences. 
+%, while the TGAP module demonstrates superior performance in the BM segmentation task. This suggests that the TSA module is particularly effective for IQA, whereas the TGAP module contributes more substantially to BM segmentation. These findings show the complementary nature of the TSA and TGAP modules, highlighting their task-specific advantages.
+\subsection{Qualitative Analysis}
+For qualitative analysis, we compared the images generated by BrainMRDiff with those produced by different baseline models. In Figure~\ref{fig:qualitative1}, we show a comparison of generated images from DDPM, ControlNet trained with BM, ControlNet trained with tumor segmentations, and BrainMRDiff, alondside the corresponding real FLAIR sequence from the BraTS-AG dataset. \underline{Neuroradiologist's (8 years exp) interpretation:} \textit{We observe that since DDPM lacks anatomical controls, it generates visually plausible MRI sequences but fails to preserve anatomical structures. In contrast, ControlNet introduces anatomical awareness, but its performance remains suboptimal in accurately capturing both brain and tumor morphology. BrainMRDiff, however, achieves superior fidelity by preserving both brain anatomical details and tumor topology, resulting in highly realistic and anatomically coherent MRI sequences.} In Figure~\ref{fig:qualitative2}, we further illustrate real and BrainMRDiff-generated images along with the corresponding anatomical masks for two cases from the BraTS-AG dataset, showcasing our methods ability to generate high-quality and anatomically-accurate images. More examples are provided in the Supplementary. 
+% (Figs \ref{fig:supp1} and \ref{fig:esupp3}).
+\begin{figure}
+    \centering
+\includegraphics[width=0.65\linewidth]{Figures/media2025_lqhq.pdf}
+    \caption{\textbf{High quality image generation.} We show the low quality image and the generated high quality scan from our method.}
+    \label{fig:ca}
+\end{figure}
+\subsection{Clinical applications}
+Beyond the IQA and segmentation experiments, we also evaluate our method on three clinically relevant tasks: High-quality image generation, MGMT status prediction and survival analysis.\\
+\textbf{High quality image generation.} \mb{In real-world clinical settings, certain imaging sequences may suffer from poor diagnostic quality due to motion artifacts or low-resolution acquisition resulting from scanner limitations. In such cases, anatomical masks derived from the available high-quality (HQ) sequences can be leveraged to reconstruct high-quality versions of the degraded sequences. To simulate this scenario experimentally, w}e artificially add gaussian noise to the images to create low quality images. From these low quality images, we obtain the anatomical structures and use them as control to BrainMRDiff. In Figure~\ref{fig:ca}, we observe that BrainMRDiff generates a high-quality FLAIR sequence that closely resembles the real FLAIR sequence. Table~\ref{tab_cax} presents the \mb{LPIPS  (Learned Perceptual Image Patch Similarity)} scores across varying noise levels. %Notably, the generated image quality remains consistent regardless of noise intensity. 
+\begin{figure}
+    \centering
+    \includegraphics[width=0.9\linewidth]{Figures/media2025_noise.pdf}
+    \caption{\mb{PSNR values for different MRI sequences (T1, T1CE, T2, FLAIR) across varying levels of Gaussian noise. The x-axis represents the noise standard deviation (\(\sigma = 1, 2, 5\)), indicating increasing degrees of perturbation. Higher PSNR reflects better image quality, with our model showing robust performance under mild noise (\(\sigma = 1, 2\)) and moderate decline at higher noise (\(\sigma = 5\)).}}
+    \label{fig:psnr_noise}
+\end{figure}
+\mb{The LPIPS scores across different noise levels ($\sigma$) demonstrate that our method consistently achieves better perceptual similarity to the ground truth compared to the low-quality (LQ) inputs. Notably, at higher noise levels (e.g., $\sigma=2$), our model reduces perceptual distortion significantly (0.1662 vs. 0.2910), indicating effective reconstruction under challenging conditions.} \mb{We assess robustness by applying morphological perturbations ($\sigma$) to the segmentation masks and measuring PSNR. From Figure~\ref{fig:psnr_noise}, our model maintains comparable PSNR under mild perturbations ($\sigma=1$, $\sigma=2$), with performance declining by 5.4\% only as the degree of perturbation increases ($\sigma=5$).}\\
+% and outperforms the low-quality images.}
+%\pp{What about quantitative results?}\\
+\textbf{MGMT status prediction.} We utilize tumor masks obtained from a pre-trained nnU-Net and extract radiomic features from 
+%both 
+the tumor regions in the generated images. 
+%and the corresponding tumor segmentation masks. 
+A multi-layer perceptron (MLP) classifier is trained on the radiomic features for MGMT status prediction in a 5-fold cross-validation setting. As shown in Table~\ref{tab_ca}, features derived from images generated by BrainMRDiff yield the highest classification performance compared to DDPM and ControlNet. Specifically, our method achieves an improvement of 11.85\% in balanced accuracy, and 11.73\% in F1-score. 
+% , 12.73\% in precision, and 12.01\% in recall. 
+Notably, BrainMRDiff achieves classification performance comparable to that of the original images, highlighting its potential for clinical application.\\
+\textbf{Survival Analysis.} We further employ the features \mb{generated in the previous experimental setup} for survival prediction, training a Cox Proportional Hazards model in a 5-fold cross-validation setting. BrainMRDiff achieves a concordance index of 0.67±0.03, marking an improvement of 0.1 over the second-best baseline, ControlNet. Interestingly, in this case, our approach even surpasses the prognostic performance of the original images.
+% , highlighting its potential utility in prognostic modeling.
+\begin{table}
+\centering
+\scalebox{1}{
+\begin{tabular}{cccccc}
+\hline
+\multicolumn{2}{c}{$\sigma=0.5$} & \multicolumn{2}{c}{$\sigma=1$} & \multicolumn{2}{c}{$\sigma=2$}\\
+\hline
+LQ & Ours & LQ & Ours & LQ & Ours \\ 
+\hline
+\hline
+0.0109 & 0.1381 & 0.1064 & 0.1444 & 0.2910 & 0.1662 \\
+\hline
+\end{tabular}
+}
+\caption{\textbf{High quality image generation (Quantitative).} We add noise to the real images (n=10) weighted by parameter $\sigma$. We report LPIPS score for the Low Quality (LQ) images and our generated High Quality (HQ) images.}\label{tab_cax}
+\end{table}
+
+%0.5 
+%0.4070(gt)
+%65.78
+%-
+%0.4222(flair)
+%66.16
+%1
+%0.4081(gt)
+%65.42
+%-
+%0.4485(flair)
+%67.33
+%2
+%0.3126(gt)
+%64.91
+%-
+%0.3857(flair)
+% media%66.73
+
+
+
+
+%\subsection{Discussion}
+%...
+%In the future, we aim to extend this method to generated 3D MRI sequences. In addition to that, we aim to extend this method to generate high quality image generation for motion artifacts and generate MRI sequence from other modalities like CT, PET, etc. ...
+\begin{table}[t]
+\centering
+\scalebox{0.85}{
+\begin{tabular}{c c c c}
+\hline
+\textbf{Criterion} & \textbf{DDPM} & \textbf{Tumor} & \textbf{Ours} \\
+\hline
+\hline
+Anatomy (0--4) & 1.00 $\pm$ 0.63 & 2.45 $\pm$ 0.73 & \textbf{3.75 $\pm$ 0.52} \\
+Pathology (0--4) & 0.80 $\pm$ 0.83 & 2.90 $\pm$ 0.72 & \textbf{3.75 $\pm$ 0.44} \\
+Image Quality (0--2) & 1.00 $\pm$ 0.00 & 1.00 $\pm$ 0.00 & \textbf{1.80 $\pm$ 0.41} \\
+\hline
+\end{tabular}
+}
+\caption{Radiologist evaluation scores across methods. Scores are reported as mean $\pm$ standard deviation.}
+\label{tab:radiologist_eval}
+\end{table}
+\subsection{Radiologist Evaluation}
+We conducted a 
+% blinded 
+qualitative evaluation of the generated pre-treatment brain MRI images from the BraTS-AG dataset using three criteria: anatomical plausibility, pathological realism, and overall image quality. The evaluation was independently performed by a board-certified neuroradiologist with $X$ years of clinical experience. Each image was scored on a 0--4 scale for \mb{anatomical and pathological correctness}, and a 0--2 scale for image quality. As summarized in Table~\ref{tab:radiologist_eval}, our proposed anatomy-guided, clinically conditioned diffusion model outperformed both the DDPM baseline and the ControlNet variant conditioned on tumor masks across all evaluation criteria. Our method consistently achieved higher mean scores with lower variability, indicating improved anatomical plausibility, pathological realism, and perceptual quality. These improvements were statistically significant. For anatomical plausibility, our model outperformed DDPM ($p = 5.08 \times 10^{-12}$) and \mb{ControlNet (Tumor)} ($p = 3.75 \times 10^{-5}$). For pathological accuracy, the differences were also significant compared to DDPM ($p = 1.40 \times 10^{-11}$) and Tumor ($p = 6.49 \times 10^{-4}$). For image quality, DDPM and Tumor yielded constant scores of 1.00, resulting in undefined variance for direct comparison between them; however, our method achieved significantly better scores compared to both DDPM and Tumor ($p = 4.57 \times 10^{-8}$ for both).
+
+%To assess the clinical realism and diagnostic utility of the synthesized images, we conducted a blinded evaluation with two expert radiologists: a radiology fellow with \textit{X} years of experience and an attending neuroradiologist with \textit{Y} years of experience. The raters independently scored the generated images from our proposed method and baseline models—standard DDPM and ControlNet with tumor segmentation masks as conditioning—across three criteria: \textbf{anatomical plausibility}, \textbf{pathological accuracy}, and \textbf{overall image quality}. Each image was rated on a 5-point scale (0–4 for anatomy and pathology, 0–2 for image quality). As shown in \textbf{Table~\ref{tab:radiologist_scores}}, our method achieved superior average scores across all metrics, outperforming the baselines by \textbf{a\%} in anatomical fidelity, \textbf{b\%} in pathological representation, and \textbf{c\%} in image quality. These improvements highlight the clinical potential of our approach to generate radiologically coherent images that accurately reflect both normal and abnormal brain structures.}
+
+
+
+% \section{Discussion}
+% \label{discussion}
+% In this study, we present BrainMRDiff, a topology-preserving, anatomy-guided diffusion model designed for high-fidelity brain MRI synthesis. Our approach leverages both anatomical structures and tumor segmentation to guide the generation of clinically consistent MRI sequences, addressing a critical gap in the domain of medical image synthesis—namely, the preservation of anatomical and pathological fidelity in synthesized images.\\
+% Our results demonstrate that BrainMRDiff substantially outperforms existing diffusion-based generative models in both image quality and downstream clinical utility. Specifically, we observed improvements in metrics such as SSIM and FID, as well as in segmentation accuracy and molecular status prediction tasks (e.g., MGMT, IDH1, 1p/19q) when synthetic images were used as augmentation or replacements in incomplete datasets. Notably, the proposed topology-guided anatomy preservation (TGAP) module consistently improved structural consistency, particularly within tumor regions, reducing artifacts and unrealistic anatomical deformations.\\
+%  While prior studies such as ALDM~\cite{kim2024adaptive} and SynDiff~\cite{ozbey2023unsupervised} have demonstrated the capability of diffusion models to synthesize high-quality medical images, these approaches primarily focus on pixel-wise accuracy and struggle to maintain structural coherence, particularly in tumor-bearing regions. Similarly, methods like ControlNet~\cite{zhang2023adding} introduce control signals (e.g., segmentation masks) but do not explicitly enforce topological consistency. In contrast, BrainMRDiff incorporates both spatial priors (via the Tumor+Structure Aggregation module) and topological constraints (via the TGAP loss), leading to superior anatomical alignment across synthesized modalities.\\
+% \textbf{Clinical Implications.} The ability to synthesize anatomically accurate MRI sequences has significant clinical utility, \mb{particularly in neuro-oncology. Accurate anatomical fidelity ensures that the generated sequences preserve critical structural and pathological features, such as tumor boundaries, edema extent, and peritumoral tissue characteristics. This is essential for downstream tasks like tumor segmentation, treatment planning, and radiomics-based analysis, where even subtle anatomical distortions can lead to significant diagnostic or prognostic errors. Generating anatomically consistent sequences not only restores missing data but also maintains clinical interpretability and trust, making such methods viable for real-world integration into diagnostic workflows.}\\ 
+% %In real-world neuro-oncology workflows, patients often present with incomplete imaging due to motion artifacts, contrast agent contraindications, or acquisition variability across institutions. Our model can generate missing modalities with high fidelity, enabling more reliable tumor segmentation, radiomics analysis, and molecular marker prediction. Furthermore, the enhancement of molecular status prediction (e.g., MGMT methylation and IDH1 mutation) highlights the potential of our framework in radiogenomic applications, where imaging surrogates are increasingly being investigated as non-invasive biomarkers.\\
+% \mb{\textbf{Limitations and Future Work.} Despite these promising results, several limitations warrant discussion. First, the model was trained and evaluated primarily on retrospective datasets with expert-annotated tumor masks. Generalizability to unseen institutions, scanners, and populations remains to be thoroughly evaluated. Second, while the TGAP module effectively improves topological preservation, it currently relies on persistent homology computed from 2D slices, which may not fully capture complex 3D anatomical structures. Extending topological constraints into true 3D space is a potential avenue for further improvement. 
+% %Third, the reliance on accurate anatomical masks (e.g., WM, GM, ventricles) as control inputs assumes that these masks are reliably obtainable, which may not always be feasible in clinical settings without robust automated segmentation pipelines.
+% % \\
+% % \textbf{Future Directions.} 
+% Future work will focus on several enhancements. First, incorporating 3D topological priors can further strengthen anatomical coherence. Second, extending the model to operate in a semi-supervised or weakly supervised regime—where segmentation masks are partially available or noisy—would improve its clinical applicability. %Additionally, integration with federated learning frameworks could enable training on multi-institutional datasets without compromising patient privacy, further improving generalization. 
+% Finally, prospective clinical validation is essential to establish the efficacy of BrainMRDiff in real-world diagnostic and treatment-planning workflows.}

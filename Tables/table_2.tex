@@ -1,0 +1,24 @@
+\begin{table}[htbp]
+\centering
+\small
+ % The first argument is the label.
+ % The caption goes in the second argument, and the table contents
+ % go in the third argument.
+\floatconts
+  {tab:ablation}%
+  {\caption{\textbf{Ablation Results.} We compare \textit{GazeDiff}, which has global and focal human visual attention maps as muli-controls, with focal-only and global-only control models. 
+  % We report Accuracy($\uparrow$), F1-score($\uparrow$), Precision($\uparrow$), and Recall($\uparrow$) 
+  Results reported on the Cell Pneumonia dataset. 
+  % We observe that \textit{GazeDiff} outperforms both global-only and focal-only models.
+  }}%
+  {\begin{tabular}{lllll}
+  \hline
+  \bfseries Cell & \bfseries Accuracy($\uparrow$) & \bfseries F1($\uparrow$) & \bfseries Precision($\uparrow$) & \bfseries Recall($\uparrow$)\\
+  \hline\hline
+    Focal & 58.33 & 71.49 & 62.45 & 83.59\\
+    Global & 58.49 & 71.57 & 62.57 & 83.59\\
+  \hline
+    Global+Focal & \textbf{59.29} & \textbf{72.09} & \textbf{63.08} & \textbf{84.10}\\
+  \hline
+  \end{tabular}}
+\end{table}

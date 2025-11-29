@@ -1,0 +1,38 @@
+\begin{table}[htbp]
+\centering
+\small
+\floatconts
+  % {tab:quantitative}%
+  {\caption{\textbf{Zero-Shot Classification performance.} We experiment with 4 publicly available datasets for the known class (shown as \textcolor{green}{\ding{51}}) and unknown class (shown as \textcolor{red}{\ding{55}}).}
+  % Tuberculosis disease classification. 
+  % \textit{GazeDiff} outperforms Stable Diffusion, ControlNet, and RoentGen on 3 datasets and achieves similar performance of the best baseline on the other dataset.
+  }%
+  {\begin{tabular}{lllllllll}
+  % \centering
+  \hline
+    \bfseries Pathology &
+    \multicolumn{4}{c}{\bfseries Pneumonia} &
+  \multicolumn{4}{c}{\bfseries Tuberculosis} \\
+  \hline
+  % \bfseries Dataset & \bfseriese  RSNA Pneumonia & \bfseries Cell Pneumonia & \bfseries COVID\\
+
+  % (n=624) (n=3000) (n=662) (n=138)
+  \bfseries Dataset &
+  \multicolumn{2}{c}{\bfseries Cell\textcolor{green}{\ding{51}}} &
+  \multicolumn{2}{c}{\bfseries RSNA\textcolor{green}{\ding{51}}} &
+  \multicolumn{2}{c}{\bfseries CHN\textcolor{red}{\ding{55}}} &
+  \multicolumn{2}{c}{\bfseries MCU\textcolor{red}{\ding{55}}} \\
+  \hline
+    Metrics & Acc.($\uparrow$) & F1($\uparrow$)  & Acc.($\uparrow$) & F1($\uparrow$) & Acc.($\uparrow$) & F1($\uparrow$) & Acc.($\uparrow$) & F1($\uparrow$)\\
+  \hline\hline
+  SD & 52.24 & 49.49 & 49.23 & 32.67 & 43.96 & 10.60 & 52.90 & 42.20\\
+  SD-CXR. & 58.49 & 71.93 & 49.30 & 38.89 & 58.61 & 70.34 & \textbf{57.25} & \textbf{56.22}\\
+  CN & 50.32 & 47.81 & 49.30 & 32.70 & 46.88 & 24.14 & 54.35 & 43.98\\
+  CN-CXR & 58.01 & 71.21 & 49.27 & 39.07 & 58.61 & 70.41 & 56.52 & 55.12\\
+  % MedCLIP & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0\\
+  RoentGen & 54.01 & 62.29 & 41.10 & 34.07 & 50.15 & 58.12 & 44.93 & 44.78\\
+  \hline
+  GazeDiff(Ours) & \textbf{59.29} & \textbf{72.08} & \textbf{49.60} & \textbf{39.31} & \textbf{58.91} & \textbf{70.69} & \textbf{57.25} & 56.00\\
+  \hline
+  \end{tabular}}
+\end{table}

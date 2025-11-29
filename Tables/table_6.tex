@@ -1,0 +1,34 @@
+\begin{table*}[tb]
+  \caption{Classification performance on generated images using text and other controls from the CheXpert test dataset. AUC($\uparrow$) is reported for different disease pathologies. The best results are shown in \textbf{bold}.
+  }
+  \label{tab:chexpert}
+  \centering
+  \scalebox{0.7}{
+  \begin{tabular}{@{}ccccccccccccccc@{}}
+    % \toprule
+    \hline
+    - & Ate. & Cmg. & Cns. & Edm. & Les. & Opa. & Eff. & PTh & Pne. & PTX & Fra. & Enl. & Avg.\\
+    % \midrule
+    \hline
+    \hline
+    Original$^*$ & 81.95 & 86.45 & 89.35 & 86.85 & 78.76 & 90.31 & 89.77 & 85.04 & 90.09 & 76.49 & 58.26 & 78.11 & 82.62\\
+    SD & 72.57 & \textbf{73.64} & 73.77 & \textbf{75.28} & 64.24 & 83.32 & 74.59 & \textbf{68.07} & 59.24 & 58.36 & \textbf{71.70} & \textbf{78.67} & 71.12\\
+    % RoentGen & 76.19 & 77.17 & 85.08 & 80.74 & 60.31 & 84.32 & 84.35 & 63.11 & 74.03 & 64.54 & 44.44 & 78.45\\
+    % % \hline
+    % \hdashline
+    % % T2I-Adapter & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0\\
+    % ControlNet & 71.42 & 65.42 & 71.61 & 63.77 & \textbf{67.89} & 80.30 & 71.31 & 51.44 & 70.55 & 58.31 & 40.63 & 73.35\\
+    % MultiControlNet & 70.29 & 65.11 & 69.57 & 65.13 & 63.41 & 78.96 & 70.14 & 48.63 & 68.86 & 51.93 & 52.06 & 71.89\\
+    % Uni-ControlNet & 0.0 & 0.0 & 0.0 & 0.0 & 0.0\\
+    T2I-Adapter & 47.8 & 47.2 & 64.2 & 62.3 & 36.3 & 63.0 & 48.0 & 58.6 & 60.64 & \textbf{66.2} & 57.2 & 53.76 & 55.43\\
+    \hline
+    RadGazeGen & \textbf{80.71} & 70.34 & \textbf{77.67} & 73.47 & \textbf{66.57} & \textbf{88.20} & \textbf{78.31} & 53.29 & \textbf{77.46} & 62.74 & 52.32 & 74.90 & \textbf{71.33}\\
+  % \bottomrule
+  \hline
+  \multicolumn{14}{l}{\tiny *The first row reports the model's performance on the real images from the CheXpert test dataset.} \\
+  \end{tabular}
+  % \mb{The first row reports the model's performance on the real images from the CheXpert test dataset.}
+  }
+  % \myfootnotetext{The first row reports the model's performance on the real images from the CheXpert test dataset.}
+% \footnotetext[1]{The first row reports the model's performance on the real images from the CheXpert test dataset.}
+\end{table*}

@@ -1,0 +1,22 @@
+\begin{table*}[t]
+  \caption{FID ($\downarrow$) metric is shown for different radiomics filter maps, segmentation masks, and HVA controls. We compare with different baselines. The best results are reported in \textbf{bold}. 
+  }
+  \label{tab:quantitative1}
+  \centering
+  \begin{tabular}{@{}cccccc@{}}
+    % \toprule
+    \hline
+    - & Canny & Sobel & GL & Segmentation & HVA\\
+    % \midrule
+    \hline
+    \hline
+    T2I-Adapter & \textbf{1.94} & \textbf{2.64} & 3.43 & 3.10 & 3.53\\
+    ControlNet & 2.9338 & 2.9855 & 3.7689 & 2.6059 & 3.1240\\
+    MultiControl & 3.1674 & 3.1707 & 2.9685 & 4.6870 & 3.0573\\
+    % Uni-ControlNet & 0.0 & 0.0 & 0.0 & 0.0 & 0.0\\
+    \hline
+    RadGazeGen & 2.8697 & 2.9065 & \textbf{2.9111} & \textbf{2.5820} & \textbf{3.0021}\\
+  % \bottomrule
+  \hline
+  \end{tabular}
+\end{table*}

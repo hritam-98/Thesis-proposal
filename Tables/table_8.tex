@@ -1,0 +1,24 @@
+\begin{table}[tb]
+  \caption{\textbf{Ablation results.}  FID($\downarrow$), SSIM($\uparrow$), and PSNR($\uparrow$) for different components of the \textit{RadGazeGen} architecture.
+  }
+  \label{tab:ablation}
+  \centering
+  \begin{tabular}{@{}cccc@{}}
+    % \toprule
+    \hline
+    - & FID($\downarrow$) & SSIM($\uparrow$) & PSNR($\uparrow$)\\
+    % \midrule
+    \hline
+    \hline
+    Rad-CN & 3.0679 & 0.6373 & \textbf{10.6014}\\ %
+    HVA-CN & 3.0511 & 0.6316 & 10.1067\\ %
+    Canny+HVA-CN & 3.0554 & 0.6373 & 10.2443\\ %
+    Sobel+HVA-CN & 3.0765 & 0.6366 & 10.2286\\ %
+    GL+HVA-CN & 3.0552 & 0.6368 & 10.2068\\ %
+    Segmentation+HVA-CN & 3.0485 & 0.6362 & 10.2484\\ %
+    \hline
+    RadGazeGen & \textbf{2.9912} & \textbf{0.6510} & \textbf{10.6014}\\ %
+  % \bottomrule
+  \hline
+  \end{tabular}
+\end{table}
